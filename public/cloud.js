@@ -2,9 +2,7 @@
 const masterMail='antoneli.engenheiro@gmail.com';
 const masterLogin='ivan.antoneli';
 const readyCloud=(async()=>{
- const response=await fetch('/__/firebase/init.json');
- if(!response.ok)throw Error('A configuração do Firebase não carregou.');
- const config=await response.json();
+ const config={projectId:'in-do-b3867',authDomain:'in-do-b3867.firebaseapp.com',apiKey:'AIzaSyBr4ZDDyy0-mMsfQxFJsaXQ5Gb85Jwvxak'};
  if(config.projectId!=='in-do-b3867')throw Error('Projeto Firebase incorreto.');
  config.databaseURL='https://in-do-b3867-default-rtdb.firebaseio.com';
  firebase.initializeApp(config);
