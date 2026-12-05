@@ -1,0 +1,28 @@
+const paths={
+ grid:'<rect x="3" y="3" width="7" height="7" rx="1.4"/><rect x="14" y="3" width="7" height="7" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/><rect x="14" y="14" width="7" height="7" rx="1.4"/>',
+ folder:'<path d="M3 7V5a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1Z"/>',
+ tools:'<path d="m14 6 4 4m-2-6a6 6 0 0 0-7 7l-6 6a2.5 2.5 0 0 0 4 4l6-7a6 6 0 0 0 7-7l-4 4-3-3 4-4Z"/>',
+ report:'<path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6"/>',
+ chart:'<path d="M3 3v18h18M7 16v-5m5 5V6m5 10v-7"/>',
+ chat:'<path d="M21 11a8 8 0 0 1-8 8H8l-5 3 1-6a8 8 0 1 1 17-5Z"/><path d="M8 11h.1m4 0h.1m4 0h.1"/>',
+ layers:'<path d="m12 3 9 5-9 5-9-5zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>',
+ list:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 8h2m3 0h3m-8 4h2m3 0h3m-8 4h2m3 0h3"/>',
+ fish:'<path d="M2 12h19m-14 0L3 6m9 6L8 6m9 6-4-6m-6 6-4 6m9-6-4 6m9-6-4 6"/><circle cx="21" cy="12" r="1"/>',
+ split:'<path d="M3 5h7v14H3zm11 0h7v14h-7"/>',
+ checklist:'<path d="m3 7 2 2 4-4m2 2h10M3 16l2 2 4-4m2 2h10"/>',
+ clock:'<circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/>',check:'<path d="m4 12 5 5L20 6"/>',
+ circle:'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
+ alert:'<path d="M11 4 2 20h20L13 4zM12 9v5m0 3h.1"/>',target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+ plus:'<path d="M12 5v14M5 12h14"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',menu:'<path d="M3 6h18M3 12h18M3 18h18"/>',
+ guide:'<path d="M3 4h6l3 2 3-2h6v15h-6l-3 2-3-2H3zm9 2v15"/>',drive:'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 14h18m-4 3h.1"/>',
+ team:'<circle cx="9" cy="8" r="3.5"/><path d="M2 21v-3a7 7 0 0 1 14 0v3m1-17a4 4 0 0 1 0 8m1 3a6 6 0 0 1 4 6"/>',
+ link:'<path d="m10 14 4-4m-6 3-2 2a3 3 0 0 0 4 4l3-3m-2-8 3-3a3 3 0 0 1 5 5l-2 2"/>',
+ box:'<path d="m12 2 9 5v10l-9 5-9-5V7zm0 10 9-5m-9 5L3 7m9 5v10M7 4l10 6"/>',
+ search:'<circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/>',download:'<path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4"/>',
+ edit:'<path d="m4 15 12-12 5 5L9 20l-6 1zM13 6l5 5"/>',file:'<path d="m14 2 6 6v14H4V2zm0 0v7h6"/>',
+ clip:'<path d="m9 15 7-8a2 2 0 0 1 3 3l-9 9a4 4 0 0 1-6-6l9-10a5 5 0 0 1 7 7"/>',
+ sun:'<circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/>',
+ flag:'<path d="M4 22V3m0 1c5-5 10 5 16 0v11c-6 5-11-5-16 0"/>',go:'<path d="m9 5 7 7-7 7"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10h.1"/>',
+ upload:'<path d="M12 16V3m-5 5 5-5 5 5M4 17v4h16v-4"/>',dots:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'
+};
+function ico(name,size=20){return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">${paths[name]||paths.box}</svg>`}

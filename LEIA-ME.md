@@ -1,0 +1,19 @@
+# 8 IN DO | Edição multiempresa
+
+O Sênior Master entra com `ivan.antoneli`, em qualquer combinação de maiúsculas e minúsculas. O endereço de referência inicial é `antoneli.engenheiro@gmail.com`. O servidor cria a conta com uma senha aleatória desconhecida. A ativação exige acesso à caixa de e-mail.
+
+## Preparar o servidor
+
+Use Node.js 24 ou posterior, disco persistente para SQLite e uma conta de e-mail transacional com SMTP. Extraia a pasta, copie `.env.example` para `.env` e informe os parâmetros reais, inclusive remetente e credenciais de SMTP. Na primeira instalação execute `npm install`, depois `npm start`. Para teste local, abra `http://localhost:8080`. Para validar a lógica, use `npm test` (banco temporário próprio).
+
+Em produção, configure `APP_ORIGIN` com o endereço HTTPS final, coloque um proxy HTTPS à frente do processo e encaminhe as requisições para a porta interna. O processo escuta em `127.0.0.1` por padrão. O endereço `APP_ORIGIN` também determina o destino dos links de recuperação. Mantenha `.env` e o diretório `data` privados. O servidor publica somente os arquivos de `public`. Use uma instância com disco persistente e faça backup consistente do SQLite, incluindo os dados de todos os clientes.
+
+## Primeiro acesso e operação
+
+1. No login, clique em **Primeiro acesso do Master ou esqueci minha senha**. Informe o e-mail de referência. Abra o link recebido em até 30 minutos e defina uma senha de pelo menos dez caracteres.
+2. Entre como Master e selecione **Novo cliente**. Informe nome, código único da empresa, logo e primeiro usuário com e-mail e senha. A logo é opcional. Usuários e e-mails são únicos em toda a instalação.
+3. Em **Criar login**, adicione os demais usuários da empresa. Em **Abrir painéis**, acompanhe os projetos daquela empresa. Cada cliente entra diretamente na própria área e pode operar os painéis, as disciplinas, o assistente e os relatórios.
+4. Para transferir um projeto da edição offline, exporte o backup no HTML anterior, entre na empresa correta e use **Projetos 8D > Importar projeto**. Confira o código da empresa antes de importar.
+5. Na recuperação, apenas o endereço registrado recebe o link. A nova senha encerra as sessões anteriores. Se o SMTP estiver desconfigurado, confira a configuração e os logs de entrega.
+
+A edição multiempresa precisa de conexão ao servidor para autenticar e gravar. O assistente continua pesquisando sua base de casos no navegador. A fila de e-mail depende do provedor SMTP configurado. Na entrada em produção, valide o recebimento da primeira mensagem na caixa de referência.
