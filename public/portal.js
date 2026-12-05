@@ -1,6 +1,6 @@
 'use strict';
 let operator=null,companies=[],tenant=null;
-function companyBadge(c){return c.logo?`<img class="companylogo" src="${attr(c.logo)}" alt="">`:`<span class="tile blue">${ico('box')}</span>`}
+function companyBadge(c){return c.logo?`<img class="companylogo" ${/\bsese\b/.test(norm(c.name+' '+c.code))?'style="background:transparent;border:0;box-shadow:none;filter:url(#sese-ink)"':''} src="${attr(c.logo)}" alt="">`:`<span class="tile blue">${ico('box')}</span>`}
 function brandTenant(){if(!tenant)return;const brand=document.querySelector('.brand');brand.innerHTML=companyBadge(tenant)+`<div class="breakword"><strong>${esc(tenant.name)}</strong><small>${esc(tenant.code)} · 8 IN DO</small></div>`;
 document.querySelector('.footstamp').innerHTML=esc(operator.login);document.querySelector('.sidefoot').insertAdjacentHTML('beforeend',`<div class="stack tight">${operator.master?'<button class="nav" data-portal="home">Painel de empresas</button>':''}<button class="nav" data-portal="logout">Sair</button></div>`)}
 function portalPage(title,content){close();document.body.classList.add('portal');document.body.classList.remove('menuopen');$('#side').innerHTML='';$('#top').innerHTML=`<strong>8 IN DO · 8D em ação</strong>${operator?'<button class="btn" data-portal="logout">Sair</button>':''}`;if(!operator){

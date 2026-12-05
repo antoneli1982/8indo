@@ -23,6 +23,14 @@ function similar(query,context='',max=3){
 function advisorReply(p,stage,q,kind='ask'){
  const s=STAGES[stage],values=p.steps[stage].values,missing=s.fields.filter((_,i)=>!String(values[i]||'').trim()),context=[p.title,p.problem,...Object.values(values)].join(' '),local=similar(q,context),ask=norm(q);
  const result={text:'',refs:[],question:questions[stage]};
+ const previous=p.chats.filter(c=>c.stage===stage).at(-1);
+ const knowledge=kind==='ask'?methodAnswer(q,previous?.q):'';
+ if(knowledge){result.text=knowledge;result.question='';return result}
+ if(kind==='intervene'){
+  result.text=reviewObservation(stage,q);
+  if(local.length)result.refs=local.slice(0,1);
+  result.question=workQuestion(p,stage);return result;
+ }
  if(kind==='research'||/semelhant|pesquis|refer[eê]ncia|exemplo|soluc/.test(ask)){
    result.refs=local;result.text=local.length?'Encontrei referências relacionadas à consulta e à descrição do projeto. Compare o mecanismo da falha com o que a equipe consegue observar no posto.':'Não encontrei correspondência na base local. Tente o nome da peça, o defeito ou a operação.';
  }else if(kind==='gap'||/falta|pendente|lacuna|revis/.test(ask)){
