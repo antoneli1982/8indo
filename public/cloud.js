@@ -39,7 +39,7 @@ async function registerClient(route,v){
  catch(e){if(e.code!=='auth/email-already-in-use')throw e;account=await auth.signInWithEmailAndPassword(email,v.password)}
  const path='members/'+account.user.uid;
  if((await db.ref(path).get()).exists())throw Error('Usuário já vinculado a uma empresa.');
- const updates={[path]:{company,login}};
+ const updates={[path]:route==='master'?{login,master:true}:{company,login}};
  if(route==='company')updates['directory/'+company]={id:company,code,name:v.name.trim(),logo:v.logo||''};
  await db.ref().update(updates);
  });
@@ -84,7 +84,7 @@ async function apiCall(route,v){
  if(operator.master)return Object.values((await db.ref('directory').get()).val()||{});
  const c=(await db.ref('directory/'+operator.company).get()).val();return c?[c]:[];
  }
- if(route==='company'||route==='user')return registerClient(route,v);
+ if(route==='company'||route==='user'||route==='master')return registerClient(route,v);
  const match=route.match(/^companies\/([^/]+)\/projects$/);
  if(match)return cloudProjects(match[1],v);
  throw Error('Operação indisponível.');

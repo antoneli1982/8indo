@@ -18,3 +18,5 @@ body:has(.entry) #view{max-width:1240px;min-height:100svh;padding:clamp(18px,4.5
 .entry-pane .linkbtn{color:#215890;margin-top:18px;text-align:left;font-size:.83rem}
 .entry-pane .alerttext{color:#ac2533}.entry-pane .alerttext:empty{display:none}
 @media(max-width:760px){body:has(.entry) #view{padding:16px;min-height:100svh}.entry{grid-template-columns:minmax(0,1fr);border-radius:20px}.entry-art{min-height:170px;padding:20px 24px}.entry-art:before{background:linear-gradient(90deg,#051e39 14%,#041c3500 84%),url(ford.jpg) right 38%/auto 240% no-repeat}.entry-brand img{width:29px}.entry-art h2{font-size:30px;margin:6px 0}.entry-art small{font-size:.66rem}.entry-art p{font-size:.73rem}.entry-pane{padding:26px 24px}.entry-pane h1{margin-bottom:18px}}
+
+.secret-wrap{position:relative}.secret-wrap input{padding-right:52px}.eye-toggle{position:absolute;right:5px;bottom:3px;width:42px;height:40px;display:grid;place-items:center;background:transparent;color:#305679;border:0;border-radius:8px}.eye-toggle:hover{background:#e1edf8}.eye-toggle .eye-slash{display:none}.eye-toggle[aria-pressed="true"] .eye-slash{display:block}
