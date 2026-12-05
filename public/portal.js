@@ -37,13 +37,38 @@ async function companyHome(){
 async function openTenant(id){tenant=companies.find(c=>c.id===id);if(!tenant)throw Error('Empresa indisponível.');records=await loadProjects();mode='real';activeId='';stage=records.length?current(selected()):0;document.body.classList.remove('portal');nav('dash')}
 async function openPortal(){theme=pref('theme')||'light';document.documentElement.dataset.theme=theme;if(location.hash.startsWith('#reset=')){const t=location.hash.slice(7);history.replaceState(null,'',location.pathname);portalPage('Definir nova senha',box('reset',`<input type="hidden" name="token" value="${attr(t)}">`+input('Nova senha (mínimo de 6 caracteres)','password','','password',true),'Salvar senha'));return}
 try{operator=await apiCall('me')}catch{login();return}companies=await apiCall('companies');if(operator.master)await companyHome();else await openTenant(operator.company)}
-async function portalClick(b){const k=b.dataset.portal;if(k==='logout'){await flushDraft();await apiCall('logout',{});location.reload();return}if(k==='login')login();if(k==='recover')recover();if(k==='home')await companyHome();if(k==='open')await openTenant(b.dataset.id);if(k==='create')portalPage('Novo cliente',box('company',input('Nome da empresa','name','','text',true)+input('Código da empresa','code','','text',true)+'<label class="field">Logo da empresa (até 1 MB)<input type="file" name="logoFile" accept="image/png,image/jpeg,image/webp"></label><h3>Primeiro acesso do cliente</h3>'+creFields(),'Cadastrar cliente e usuário')+'<button class="linkbtn" data-portal="home">Voltar às empresas</button>');
-if(k==='master' && operator?.master){portalPage('Cadastrar Master',box('master','<p>Este usuário terá acesso a todas as empresas e poderá cadastrar clientes e outros Masters.</p>'+creFields(),'Cadastrar Master')+'<button class="linkbtn" data-portal="home">Voltar às empresas</button>')}
+function registrationPage(kind){
+ const company=kind==='company';
+ const title=company?'Novo cliente':'Novo Master';
+ portalPage(title,'');
+ $('#view').innerHTML=`<section class="reg-page"><button class="linkbtn reg-back" data-portal="home">‹ Painel de empresas</button><header class="reg-header"><h1>${title}</h1><p>${company?'Cadastre a empresa e defina quem terá o primeiro acesso.':'Este perfil poderá acessar todas as empresas e cadastrar clientes e outros Masters.'}</p></header>
+ <form data-portalform="${kind}" class="reg-form">
+ ${company?`<fieldset><legend>Dados da empresa</legend><div class="reg-fields">${input('Nome da empresa','name','','text',true)}${input('Código da empresa','code','','text',true)}<label class="field reg-file">Logo da empresa · opcional<input type="file" name="logoFile" accept="image/png,image/jpeg,image/webp"><small>PNG, JPG ou WebP de até 1 MB</small></label></div></fieldset>`:''}
+ <fieldset><legend>${company?'Primeiro acesso do cliente':'Credenciais do Master'}</legend><div class="reg-fields">${creFields()}</div></fieldset>
+ <div class="reg-result" aria-live="polite" aria-atomic="true"></div><footer><button class="btn" type="button" data-portal="home">Cancelar</button><button class="btn primary" type="submit">${company?'Cadastrar cliente e usuário':'Cadastrar Master'}</button></footer></form></section>`;
+}
+function registrationResult(form,ok,message){
+ if(!form.isConnected)return;
+ const region=form.querySelector('.reg-result');
+ if(ok){
+  form.replaceChildren(region);
+  region.tabIndex=-1;
+ }
+ const title=ok?'Cadastro concluído':'Confira os dados do cadastro';
+ region.innerHTML=`<div class="reg-notice ${ok?'reg-ok':'reg-no'}"><div class="reg-face"><img src="henry-blink.svg" alt="Henry 8D"></div><div><h2>${title}</h2><p>${esc(message)}</p></div></div>${ok?'<button class="btn primary" type="button" data-portal="home">Voltar ao painel de empresas</button>':''}`;
+ if(ok)region.focus();else region.scrollIntoView({block:'nearest'});
+}
+document.addEventListener('invalid',e=>{
+ const f=e.target.form;
+ if(f?.classList.contains('reg-form'))registrationResult(f,false,'Preencha os campos obrigatórios e confira o formato do e-mail.');
+},true);
+
+async function portalClick(b){const k=b.dataset.portal;if(k==='logout'){await flushDraft();await apiCall('logout',{});location.reload();return}if(k==='login')login();if(k==='recover')recover();if(k==='home')await companyHome();if(k==='open')await openTenant(b.dataset.id);if(operator?.master&&(k==='create'||k==='master'))registrationPage(k==='create'?'company':'master');
 if(k==='user'){const c=companies.find(c=>c.id===b.dataset.id);portalPage('Criar login',box('user',`<p>${esc(c.name)} · ${esc(c.code)}</p><input type="hidden" name="company" value="${attr(c.id)}">`+creFields(),'Criar acesso')+'<button class="linkbtn" data-portal="home">Voltar às empresas</button>')}}
 function portalErr(e){const el=$('#portalerror');if(el)el.textContent=e.message;else toast(e.message)}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-portal]');if(b){e.preventDefault();portalClick(b).catch(portalErr)}});
-document.addEventListener('submit',async e=>{const f=e.target.closest('[data-portalform]');if(!f)return;e.preventDefault();const b=f.querySelector('.btn.primary');b.disabled=true;try{const k=f.dataset.portalform,v=Object.fromEntries(new FormData(f));if(k==='company'){const file=v.logoFile;delete v.logoFile;if(file?.size){if(file.size>1048576)throw Error('Escolha uma logo de até 1 MB.');v.logo=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Falha ao ler a logo.'));r.readAsDataURL(file)})}}
-await apiCall(k,v);if(k==='recover'){portalPage('Confira seu e-mail','<p>Se o endereço estiver cadastrado, você receberá um link para definir a senha.</p><button class="btn" data-portal="login">Voltar ao login</button>')}else if(k==='reset'){login();toast('Senha definida. Entre com seu usuário.')}else if(k==='login'){await openPortal()}else{await companyHome();toast('Cadastro concluído.')}}catch(e){portalErr(e)}finally{b.disabled=false}});
+document.addEventListener('submit',async e=>{const f=e.target.closest('[data-portalform]');if(!f)return;e.preventDefault();const b=f.querySelector('.btn.primary');if(b.disabled)return;b.disabled=true;try{const k=f.dataset.portalform,v=Object.fromEntries(new FormData(f));if(k==='company'){const file=v.logoFile;delete v.logoFile;if(file?.size){if(file.size>1048576)throw Error('Escolha uma logo de até 1 MB.');v.logo=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=()=>reject(Error('Falha ao ler a logo.'));r.readAsDataURL(file)})}}
+await apiCall(k,v);if(f.classList.contains('reg-form')){registrationResult(f,true,k==='company'?v.name.trim()+' foi cadastrada com o primeiro usuário.':'O acesso Master de '+v.login.trim()+' foi cadastrado.');return}if(k==='recover'){portalPage('Confira seu e-mail','<p>Se o endereço estiver cadastrado, você receberá um link para definir a senha.</p><button class="btn" data-portal="login">Voltar ao login</button>')}else if(k==='reset'){login();toast('Senha definida. Entre com seu usuário.')}else if(k==='login'){await openPortal()}else{await companyHome();toast('Cadastro concluído.')}}catch(e){if(f.classList.contains('reg-form'))registrationResult(f,false,e.message);else portalErr(e)}finally{b.disabled=false}});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 openPortal().catch(portalErr);
 
