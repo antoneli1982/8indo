@@ -24,9 +24,15 @@ async function cloudProfile(){
  if(!profile)throw Error('Peça ao Sênior Master para liberar sua empresa.');
  return profile;
 }
+async function loginKey(login,password){
+ const enc=new TextEncoder();
+ const key=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('8indo.login.v1:'+login),iterations:310000},key,256);
+ return Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,'0')).join('');
+}
 async function registerClient(route,v){
  const db=firebase.database(),email=v.email.trim().toLowerCase(),login=v.login.trim().toLowerCase();
- if(email===masterMail||login===masterLogin||!login)throw Error('Escolha outro usuário e e-mail.');
+ if(email===masterMail||login===masterLogin||!login||(login.includes('@')&&login!==email))throw Error('Escolha outro usuário e e-mail.');
  if(v.password.length<10)throw Error('Use pelo menos 10 caracteres na senha.');
  const company=route==='company'?db.ref('directory').push().key:v.company;
  const code=String(v.code||'').trim().toUpperCase();
@@ -41,6 +47,7 @@ async function registerClient(route,v){
  if((await db.ref(path).get()).exists())throw Error('Usuário já vinculado a uma empresa.');
  const updates={[path]:route==='master'?{login,master:true}:{company,login}};
  if(route==='company')updates['directory/'+company]={id:company,code,name:v.name.trim(),logo:v.logo||''};
+ updates['loginKeys/'+await loginKey(login,v.password)]={email,login};
  await db.ref().update(updates);
  });
 }
@@ -70,13 +77,21 @@ async function apiCall(route,v){
  await auth.sendPasswordResetEmail(email);return;
  }
  if(route==='login'){
- const login=v.login.trim().toLowerCase(),email=login===masterLogin?masterMail:login.includes('@')?login:(v.email||'').trim().toLowerCase();
- if(!email)throw Error('Para entrar com seu usuário, informe também o e-mail de referência.');
- const {user}=await auth.signInWithEmailAndPassword(email,v.password);
+ const login=v.login.trim().toLowerCase();
+ let email=login===masterLogin?masterMail:login;
+ if(login!==masterLogin&&!login.includes('@')){
+ const entry=await db.ref('loginKeys/'+await loginKey(login,v.password)).get();
+ if(!entry.exists())throw Error('Confira usuário e senha. Se a senha foi redefinida, entre uma vez com seu e-mail no campo de usuário.');
+ email=entry.val().email;
+ }
+  const {user}=await auth.signInWithEmailAndPassword(email,v.password);
  try{
  if(!user.emailVerified){await user.sendEmailVerification();throw Error('Enviamos a confirmação ao seu e-mail. Abra o link e entre novamente.')}
  const profile=await cloudProfile();
  if(!login.includes('@')&&login!==profile.login)throw Error('Usuário diferente do cadastro.');
+ if(login.includes('@') && user.email!==masterMail){
+ await db.ref('loginKeys/'+await loginKey(profile.login,v.password)).set({email:user.email,login:profile.login});
+ }
  return profile;
  }catch(e){await auth.signOut();throw e}
  }

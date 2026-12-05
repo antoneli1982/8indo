@@ -29,6 +29,13 @@
           }
         }
       }
+    },
+    "loginKeys": {
+      "$key": {
+        ".read": "$key.matches(/^[a-f0-9]{64}$/)",
+        ".write": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'antoneli.engenheiro@gmail.com' || root.child('members').child(auth.uid).child('master').val() == true)) || (auth != null && auth.token.email_verified == true && newData.child('email').val() == auth.token.email && newData.child('login').val() == root.child('members').child(auth.uid).child('login').val())",
+        ".validate": "$key.matches(/^[a-f0-9]{64}$/) && newData.hasChildren(['email','login']) && newData.child('email').isString() && newData.child('login').isString() && (!data.exists() || data.child('email').val() == newData.child('email').val())"
+      }
     }
   }
 }
