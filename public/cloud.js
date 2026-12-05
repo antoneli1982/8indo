@@ -43,7 +43,8 @@ async function registerClient(route,v){
  catch(e){if(e.code!=='auth/email-already-in-use')throw e;account=await auth.signInWithEmailAndPassword(email,v.password)}
  const path='members/'+account.user.uid;
  if((await db.ref(path).get()).exists())throw Error('Usuário já vinculado a uma empresa.');
- const updates={[path]:route==='master'?{login,master:true}:{company,login}};
+ const updates={[path]:route==='master'?{login,email,master:true}:{company,login,email}};
+ if(v.name&&route!=='company')updates[path].name=v.name.trim();
  if(route==='company')updates['directory/'+company]={id:company,code,name:v.name.trim(),logo:v.logo||''};
  updates['loginKeys/'+await loginKey(login,v.password)]={email,login};
  await db.ref().update(updates);

@@ -6,7 +6,8 @@
       "$uid": {
         ".read": "(auth != null && auth.token.email_verified == true && (auth.token.email == 'antoneli.engenheiro@gmail.com' || root.child('members').child(auth.uid).child('master').val() == true)) || (auth != null && auth.uid == $uid && auth.token.email_verified == true)",
         ".write": "auth != null && auth.token.email_verified == true && (auth.token.email == 'antoneli.engenheiro@gmail.com' || root.child('members').child(auth.uid).child('master').val() == true)"
-      }
+      },
+      ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'antoneli.engenheiro@gmail.com' || root.child('members').child(auth.uid).child('master').val() == true)"
     },
     "directory": {
       ".read": "auth != null && auth.token.email_verified == true && (auth.token.email == 'antoneli.engenheiro@gmail.com' || root.child('members').child(auth.uid).child('master').val() == true)",
