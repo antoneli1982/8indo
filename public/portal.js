@@ -20,7 +20,7 @@ document.addEventListener('click',event=>{
  toggle.setAttribute('aria-pressed',String(show));
  toggle.setAttribute('aria-label',show?'Ocultar senha':'Mostrar senha');
 });
-function login(){portalPage('Acesso à empresa',box('login',input('Código da empresa (opcional para Master)','code')+input('Usuário ou e-mail','login','','text',true)+passwordField('Senha','current-password'),'Entrar')+'<button class="linkbtn" data-portal="recover">Esqueci a senha</button>')}
+function login(){portalPage('Acesso à empresa',box('login',input('Código da empresa (opcional para Master)','code')+input('Usuário ou e-mail','login','','text',true)+passwordField('Senha','current-password'),'Entrar')+'<button class="linkbtn" data-portal="recover">Esqueci a senha</button><a class="linkbtn" href="compartilhar.html">Compartilhar site</a>')}
 function recover(){portalPage('Recuperar acesso',box('recover',input('E-mail de referência','email','','email',true),'Solicitar link por e-mail')+'<button class="linkbtn" data-portal="login">Voltar ao login</button>')}
 const creFields=()=>input('Usuário','login','','text',true)+input('E-mail de referência','email','','email',true)+passwordField('Senha inicial (mínimo de 6 caracteres)','new-password');
 async function companyHome(){
@@ -29,7 +29,7 @@ async function companyHome(){
  companies=await apiCall('companies');
  portalPage('Painel de empresas','');
  $('#top').innerHTML='<div class="admin-brand"><img src="mark.svg" alt=""><b>8 IN DO</b><span>8D em ação</span></div><button class="btn" data-portal="logout">Sair</button>';
- $('#view').innerHTML=`<div class="company-hub"><header class="hub-hero"><div><p class="hub-role">Sênior Master <span>·</span> ${esc(operator.login)}</p><h1>Painel de empresas</h1><div class="hub-buttons"><button class="btn" data-portal="create">＋ Novo cliente</button><button class="btn" data-portal="master">Novo Master</button></div></div></header>
+ $('#view').innerHTML=`<div class="company-hub"><header class="hub-hero"><div><p class="hub-role">Sênior Master <span>·</span> ${esc(operator.login)}</p><h1>Painel de empresas</h1><div class="hub-buttons"><button class="btn" data-portal="create">＋ Novo cliente</button><button class="btn" data-portal="master">Novo Master</button><a class="btn" href="compartilhar.html">Compartilhar site</a></div></div></header>
  <section class="hub-directory"><div class="hub-list-head"><h2>Empresas cadastradas</h2><span class="hub-count">${companies.length}</span></div>
  ${companies.length?`<div class="hub-grid">${companies.map(c=>`<article class="hub-client"><div class="row">${companyBadge(c)}<div class="grow"><h3>${esc(c.name)}</h3><small>${esc(c.code)}</small></div></div><div class="actions"><button class="btn primary" data-portal="open" data-id="${attr(c.id)}">Abrir painéis</button><button class="btn" data-portal="user" data-id="${attr(c.id)}">Criar login</button></div></article>`).join('')}</div>`:`<div class="hub-empty"><div class="hub-empty-icon">${ico('folder',32)}</div><h3>Nenhuma empresa cadastrada</h3><p>Selecione <strong>Novo cliente</strong> para cadastrar a primeira empresa e liberar seus painéis.</p></div>`}
  </section><p id="portalerror" class="alerttext" role="alert"></p></div>`;
