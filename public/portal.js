@@ -20,7 +20,7 @@ document.addEventListener('click',event=>{
  toggle.setAttribute('aria-pressed',String(show));
  toggle.setAttribute('aria-label',show?'Ocultar senha':'Mostrar senha');
 });
-function login(){portalPage('Acesso à empresa',box('login',input('Usuário ou e-mail','login','','text',true)+passwordField('Senha','current-password'),'Entrar')+'<button class="linkbtn" data-portal="recover">Esqueci a senha</button>')}
+function login(){portalPage('Acesso à empresa',box('login',input('Código da empresa (opcional para Master)','code')+input('Usuário ou e-mail','login','','text',true)+passwordField('Senha','current-password'),'Entrar')+'<button class="linkbtn" data-portal="recover">Esqueci a senha</button>')}
 function recover(){portalPage('Recuperar acesso',box('recover',input('E-mail de referência','email','','email',true),'Solicitar link por e-mail')+'<button class="linkbtn" data-portal="login">Voltar ao login</button>')}
 const creFields=()=>input('Usuário','login','','text',true)+input('E-mail de referência','email','','email',true)+passwordField('Senha inicial (mínimo de 6 caracteres)','new-password');
 async function companyHome(){

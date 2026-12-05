@@ -10,15 +10,15 @@ const readyCloud=(async()=>{
  return config;
 })();
 async function secondaryAuth(action){
- const app=firebase.initializeApp(await readyCloud,crypto.randomUUID());
+ const app=firebase.initializeApp(await readyCloud,'aux-'+Date.now()+'-'+Math.random().toString(36).slice(2));
  try{const auth=app.auth();await auth.setPersistence(firebase.auth.Auth.Persistence.NONE);return await action(auth)}
  finally{await app.delete()}
 }
-async function cloudProfile(){
- const user=firebase.auth().currentUser;
+async function cloudProfile(app=firebase.app()){
+ const user=app.auth().currentUser;
  if(!user||!user.emailVerified)throw Error('Confirme seu e-mail antes de entrar.');
  if(user.email===masterMail)return {login:masterLogin,master:true};
- const profile=(await firebase.database().ref('members/'+user.uid).get()).val();
+ const profile=(await app.database().ref('members/'+user.uid).get()).val();
  if(!profile)throw Error('Peça ao Sênior Master para liberar sua empresa.');
  return profile;
 }
@@ -30,7 +30,7 @@ async function loginKey(login,password){
 }
 async function registerClient(route,v){
  const db=firebase.database(),email=v.email.trim().toLowerCase(),login=v.login.trim().toLowerCase();
- if(email===masterMail||login===masterLogin||!login||(login.includes('@')&&login!==email))throw Error('Escolha outro usuário e e-mail.');
+ if(email===masterMail||login===masterLogin||!login||(login.includes('@')&&login!==email))throw Error('Informe credenciais próprias para o novo acesso. O usuário e o e-mail do Sênior Master já estão cadastrados.');
  if(v.password.length<6)throw Error('Use pelo menos 6 caracteres na senha.');
  const company=route==='company'?db.ref('directory').push().key:v.company;
  const code=String(v.code||'').trim().toUpperCase();
@@ -82,16 +82,23 @@ async function apiCall(route,v){
  if(!entry.exists())throw Error('Confira usuário e senha. Se a senha foi redefinida, entre uma vez com seu e-mail no campo de usuário.');
  email=entry.val().email;
  }
-  const {user}=await auth.signInWithEmailAndPassword(email,v.password);
- try{
- if(!user.emailVerified){await user.sendEmailVerification();throw Error('Enviamos a confirmação ao seu e-mail. Abra o link e entre novamente.')}
- const profile=await cloudProfile();
- if(!login.includes('@')&&login!==profile.login)throw Error('Usuário diferente do cadastro.');
- if(login.includes('@') && user.email!==masterMail){
- await db.ref('loginKeys/'+await loginKey(profile.login,v.password)).set({email:user.email,login:profile.login});
- }
- return profile;
- }catch(e){await auth.signOut();throw e}
+ return secondaryAuth(async scoped=>{
+  const {user}=await scoped.signInWithEmailAndPassword(email,v.password);
+  if(!user.emailVerified){await user.sendEmailVerification();throw Error('Enviamos a confirmação ao seu e-mail. Abra o link e entre novamente.')}
+  const profile=await cloudProfile(scoped.app);
+  if(!login.includes('@')&&login!==profile.login)throw Error('Usuário diferente do cadastro.');
+  if(!profile.master){
+   const code=String(v.code||'').trim().toUpperCase();
+   if(!code)throw Error('Informe o código da empresa para entrar.');
+   const company=(await scoped.app.database().ref('directory/'+profile.company).get()).val();
+   if(!company||String(company.code).trim().toUpperCase()!==code)throw Error('Confira o código da empresa vinculada ao seu usuário.');
+  }
+  if(login.includes('@')&&user.email!==masterMail){
+   await scoped.app.database().ref('loginKeys/'+await loginKey(profile.login,v.password)).set({email:user.email,login:profile.login});
+  }
+  await auth.updateCurrentUser(user);
+  return profile;
+ });
  }
  if(route==='companies'){
  if(operator.master)return Object.values((await db.ref('directory').get()).val()||{});
