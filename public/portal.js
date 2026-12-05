@@ -21,3 +21,15 @@ document.addEventListener('submit',async e=>{const f=e.target.closest('[data-por
 await apiCall(k,v);if(k==='recover'){portalPage('Confira seu e-mail','<p>Se o endereço estiver cadastrado, você receberá um link válido por 30 minutos.</p><button class="btn" data-portal="login">Voltar ao login</button>')}else if(k==='reset'){login();toast('Senha definida. Entre com seu usuário.')}else if(k==='login'){await openPortal()}else{await companyHome();toast('Cadastro concluído.')}}catch(e){portalErr(e)}finally{b.disabled=false}});
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 openPortal().catch(portalErr);
+
+let refreshingShared=false;
+async function refreshSharedDashboard(){
+ if(refreshingShared||document.hidden||busy||!tenant||!operator||document.querySelector('dialog[open]')||!['dash','projects','actions'].includes(screen)||document.activeElement?.matches('input,select,textarea'))return;
+ const company=tenant.id,view=screen;refreshingShared=true;
+ try{const data=await loadProjects();if(tenant?.id!==company||screen!==view||busy||document.querySelector('dialog[open]')||document.activeElement?.matches('input,select,textarea'))return;
+ const versions=rows=>JSON.stringify(rows.map(p=>[p.id,p.rev]).sort());
+ if(versions(data)!==versions(records)){records=data;render()}
+ }catch(e){if(operator)toast('Não foi possível atualizar o painel. Nova tentativa em 30 segundos.')}finally{refreshingShared=false}
+}
+setInterval(refreshSharedDashboard,30000);
+window.addEventListener('focus',refreshSharedDashboard);

@@ -8,7 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createHash,randomBytes } from 'node:crypto';
 test('Master, isolamento entre empresas, gravação concorrente e recuperação de conta',async()=>{
  const dir=await mkdtemp(path.join(os.tmpdir(),'quality8d-test-'));
- process.env.DATA_DIR=dir;process.env.APP_ORIGIN='http://localhost:8080';delete process.env.SMTP_HOST;
+ process.env.PROJECT_STORE='sqlite';process.env.DATA_DIR=dir;process.env.APP_ORIGIN='http://localhost:8080';delete process.env.SMTP_HOST;
  const {handle}=await import('./server.mjs'),db=new DatabaseSync(path.join(dir,'empresas.sqlite'));
  async function call(url,data,cookie=''){const req=Readable.from(data?[Buffer.from(JSON.stringify(data))]:[]);Object.assign(req,{method:data?'POST':'GET',url,headers:{cookie,origin:process.env.APP_ORIGIN},socket:{remoteAddress:'test'}});const h={};let body;const res={statusCode:200,setHeader(k,v){h[k]=v},end(b){body=JSON.parse(b)}};await handle(req,res);return {status:res.statusCode,body,cookie:h['Set-Cookie']?.split(';')[0]}}
  const master=db.prepare('select * from users where master=1').get();assert.equal(master.email,'antoneli.engenheiro@gmail.com');

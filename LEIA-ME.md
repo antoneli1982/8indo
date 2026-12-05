@@ -17,3 +17,9 @@ Em produção, configure `APP_ORIGIN` com o endereço HTTPS final, coloque um pr
 5. Na recuperação, apenas o endereço registrado recebe o link. A nova senha encerra as sessões anteriores. Se o SMTP estiver desconfigurado, confira a configuração e os logs de entrega.
 
 A edição multiempresa precisa de conexão ao servidor para autenticar e gravar. O assistente continua pesquisando sua base de casos no navegador. A fila de e-mail depende do provedor SMTP configurado. Na entrada em produção, valide o recebimento da primeira mensagem na caixa de referência.
+
+## Armazenamento compartilhado no Firebase
+
+O servidor grava os projetos e anexos no Realtime Database do projeto in-do-b3867. Empresas, identidades e sessões usam o SQLite privado do servidor. No ambiente hospedado, use Application Default Credentials com uma identidade de serviço autorizada no Realtime Database desse projeto. Mantenha as regras públicas de leitura e gravação bloqueadas. Credenciais e senhas ficam fora do Git e do navegador.
+
+Abra o mesmo endereço HTTPS do servidor em cada dispositivo. Os projetos são carregados após o login; o servidor verifica o vínculo da empresa antes de acessar o Firebase. Para projetos antigos, exporte o backup e importe-o na empresa correspondente. Configure SMTP para ativação do primeiro acesso do Master.
