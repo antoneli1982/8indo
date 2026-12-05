@@ -31,7 +31,7 @@ async function loginKey(login,password){
 async function registerClient(route,v){
  const db=firebase.database(),email=v.email.trim().toLowerCase(),login=v.login.trim().toLowerCase();
  if(email===masterMail||login===masterLogin||!login||(login.includes('@')&&login!==email))throw Error('Escolha outro usuário e e-mail.');
- if(v.password.length<10)throw Error('Use pelo menos 10 caracteres na senha.');
+ if(v.password.length<6)throw Error('Use pelo menos 6 caracteres na senha.');
  const company=route==='company'?db.ref('directory').push().key:v.company;
  const code=String(v.code||'').trim().toUpperCase();
  if(route==='company'&&(!code||!v.name.trim()))throw Error('Informe nome e código.');

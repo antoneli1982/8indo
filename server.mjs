@@ -25,7 +25,7 @@ async function password(v,s=randomBytes(16).toString('hex')){return s+':'+(await
 const dummy=await password(token());
 if(!one('select id from users where master=1'))run('insert into users values(?,?,?,?,NULL,1)',randomUUID(),'ivan.antoneli','antoneli.engenheiro@gmail.com',await password(token()));
 function account(b){const login=norm(b.login),email=norm(b.email);if(!/^[a-z0-9._-]{3,64}$/.test(login)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254)fail(400,'Confira o usuário e o e-mail de referência.');validPass(b.password);return {login,email}}
-function validPass(p){if(typeof p!=='string'||p.length<10||p.length>256)fail(400,'Use uma senha de 10 a 256 caracteres.')}
+function validPass(p){if(typeof p!=='string'||p.length<6||p.length>256)fail(400,'Use uma senha de 6 a 256 caracteres.')}
 const limits=new Map();function limit(key,max){const now=Date.now();let v=limits.get(key);if(!v||v.until<now){v={n:0,until:now+900000};limits.set(key,v)}if(++v.n>max)fail(429,'Muitas tentativas. Aguarde 15 minutos.')}
 setInterval(()=>{const now=Date.now();for(const [k,v] of limits)if(v.until<now)limits.delete(k);run('delete from sessions where expires<?',now);run('delete from resets where expires<?',now)},600000).unref();
 let mail;

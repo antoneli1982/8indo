@@ -22,7 +22,7 @@ document.addEventListener('click',event=>{
 });
 function login(){portalPage('Acesso à empresa',box('login',input('Usuário ou e-mail','login','','text',true)+passwordField('Senha','current-password'),'Entrar')+'<button class="linkbtn" data-portal="recover">Esqueci a senha</button>')}
 function recover(){portalPage('Recuperar acesso',box('recover',input('E-mail de referência','email','','email',true),'Solicitar link por e-mail')+'<button class="linkbtn" data-portal="login">Voltar ao login</button>')}
-const creFields=()=>input('Usuário','login','','text',true)+input('E-mail de referência','email','','email',true)+passwordField('Senha inicial (mínimo de 10 caracteres)','new-password');
+const creFields=()=>input('Usuário','login','','text',true)+input('E-mail de referência','email','','email',true)+passwordField('Senha inicial (mínimo de 6 caracteres)','new-password');
 async function companyHome(){
  await flushDraft();
  records=[];tenant=null;document.querySelector('#print').replaceChildren();
@@ -35,7 +35,7 @@ async function companyHome(){
  </section><p id="portalerror" class="alerttext" role="alert"></p></div>`;
 }
 async function openTenant(id){tenant=companies.find(c=>c.id===id);if(!tenant)throw Error('Empresa indisponível.');records=await loadProjects();mode='real';activeId='';stage=records.length?current(selected()):0;document.body.classList.remove('portal');nav('dash')}
-async function openPortal(){theme=pref('theme')||'light';document.documentElement.dataset.theme=theme;if(location.hash.startsWith('#reset=')){const t=location.hash.slice(7);history.replaceState(null,'',location.pathname);portalPage('Definir nova senha',box('reset',`<input type="hidden" name="token" value="${attr(t)}">`+input('Nova senha (mínimo de 10 caracteres)','password','','password',true),'Salvar senha'));return}
+async function openPortal(){theme=pref('theme')||'light';document.documentElement.dataset.theme=theme;if(location.hash.startsWith('#reset=')){const t=location.hash.slice(7);history.replaceState(null,'',location.pathname);portalPage('Definir nova senha',box('reset',`<input type="hidden" name="token" value="${attr(t)}">`+input('Nova senha (mínimo de 6 caracteres)','password','','password',true),'Salvar senha'));return}
 try{operator=await apiCall('me')}catch{login();return}companies=await apiCall('companies');if(operator.master)await companyHome();else await openTenant(operator.company)}
 async function portalClick(b){const k=b.dataset.portal;if(k==='logout'){await flushDraft();await apiCall('logout',{});location.reload();return}if(k==='login')login();if(k==='recover')recover();if(k==='home')await companyHome();if(k==='open')await openTenant(b.dataset.id);if(k==='create')portalPage('Novo cliente',box('company',input('Nome da empresa','name','','text',true)+input('Código da empresa','code','','text',true)+'<label class="field">Logo da empresa (até 1 MB)<input type="file" name="logoFile" accept="image/png,image/jpeg,image/webp"></label><h3>Primeiro acesso do cliente</h3>'+creFields(),'Cadastrar cliente e usuário')+'<button class="linkbtn" data-portal="home">Voltar às empresas</button>');
 if(k==='master' && operator?.master){portalPage('Cadastrar Master',box('master','<p>Este usuário terá acesso a todas as empresas e poderá cadastrar clientes e outros Masters.</p>'+creFields(),'Cadastrar Master')+'<button class="linkbtn" data-portal="home">Voltar às empresas</button>')}
