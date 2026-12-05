@@ -1,0 +1,12 @@
+{
+  "hosting": {
+    "site": "in-do-b3867",
+    "public": "public",
+    "ignore": [
+      "**/.*"
+    ]
+  },
+  "database": {
+    "rules": "database.rules.json"
+  }
+}
