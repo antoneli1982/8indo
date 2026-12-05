@@ -8,7 +8,7 @@ const readyCloud=(async()=>{
  if(config.projectId!=='in-do-b3867')throw Error('Projeto Firebase incorreto.');
  config.databaseURL='https://in-do-b3867-default-rtdb.firebaseio.com';
  firebase.initializeApp(config);
- await firebase.auth().authStateReady();
+ await new Promise((resolve,reject)=>{const off=firebase.auth().onAuthStateChanged(()=>{off();resolve()},reject)});
  return config;
 })();
 async function secondaryAuth(action){
