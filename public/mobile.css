@@ -1,0 +1,31 @@
+@media screen and (max-width:940px){
+ #shell{display:block}#side{display:none;position:fixed;inset:0 auto 0 0;width:min(18rem,85vw);height:100dvh;overscroll-behavior:contain;padding-bottom:max(18px,env(safe-area-inset-bottom))}
+ body.menuopen #side{display:flex}body.menuopen{overflow:hidden}
+ body.menuopen .mobilemenu{display:block;position:fixed;inset:0;width:100%;height:100%;background:#152a4580;z-index:9;border:0}.mobile{display:inline-flex}
+ #view,.stack,.half,.section-head,.tablebox,.fishview,.entry-pane{min-width:0}
+ #view{grid-template-columns:minmax(0,1fr);padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right));padding-bottom:max(24px,env(safe-area-inset-bottom))}
+ .tablebox,.fishview{max-width:100%;overscroll-behavior-x:contain}
+ .ptable{min-width:36rem}
+ .btn,.nav,.iconbtn,.linkbtn,.eye-toggle{min-height:44px}.iconbtn,.eye-toggle{min-width:44px}
+ input:not([type=checkbox]):not([type=radio]),select,textarea,.filters select{font-size:16px}
+ .heading,.section-head,.toolrow,.datarow{flex-wrap:wrap}
+ #view h1,#view h2,#view h3,.datarow,.toolrow{overflow-wrap:anywhere}
+ dialog{max-height:calc(100dvh - 20px);overscroll-behavior:contain}
+}
+@media screen and (max-width:600px){
+ .portalbox{margin:12px auto}.entry-pane{min-width:0}
+ #view .row:not(.brand){flex-wrap:wrap}.toolrow .grow,.datarow .grow{flex:1 1 10rem}
+ .filters>*{max-width:100%}.filters .searchbox{flex:1 0 100%}
+ .heading .actions,.section-head .actions{width:100%}
+ .hero-copy{max-width:100%;position:relative;z-index:1}.hero .hero-art{opacity:.14;pointer-events:none}
+ dialog{width:calc(100% - 16px);max-width:none}
+ dialog .dhead,dialog .dbody{padding:14px}
+ .stagebtn{white-space:normal;overflow-wrap:anywhere}
+}
+@media screen and (max-width:360px){
+ .stat{flex-wrap:wrap}.stagebar{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .entry-pane{padding:20px 16px}.entry-brand{gap:8px}
+}
+@media screen and (max-height:520px) and (orientation:landscape){
+ body:has(.entry) #view{padding-block:10px}.entry-art{min-height:105px}.entry-pane{padding-block:18px}
+}
