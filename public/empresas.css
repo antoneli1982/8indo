@@ -1,0 +1,16 @@
+body:has(.company-hub){background:var(--bg);font-family:Montserrat,"Segoe UI",sans-serif}
+body:has(.company-hub) #view{width:min(1200px,100%);padding:clamp(18px,4vw,60px) clamp(14px,3vw,42px);display:block}
+.admin-brand,.hub-list-head,.hub-buttons{display:flex;align-items:center;gap:12px}
+.admin-brand img{width:35px;height:35px}.admin-brand b{letter-spacing:.08em}.admin-brand span{border-left:1px solid var(--border);padding-left:12px;font-size:.82rem;color:var(--muted)}
+.company-hub{display:grid;gap:22px}.company-hub h1,.company-hub h2,.company-hub h3,.company-hub p{margin:0}
+.hub-hero{isolation:isolate;position:relative;overflow:hidden;border-radius:22px;background:#082440;color:white;padding:clamp(25px,4.5vw,60px)}
+.hub-hero:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#082440 25%,#082440ee 51%,#08244024 92%),url(henry-blink.svg) right 40%/auto 185% no-repeat}
+.hub-hero h1{color:white;font-size:clamp(1.9rem,4.4vw,3.7rem);letter-spacing:-.055em;line-height:1.12;margin:.45em 0}
+.hub-role{font-weight:600;color:#c0e4fa;font-size:.84rem;overflow-wrap:anywhere}.hub-role span{color:#69d7ed}
+.hub-buttons{flex-wrap:wrap}.hub-buttons .btn{border-radius:9px;background:#164363;color:white;border:1px solid #7293ad;min-height:44px;padding-inline:19px}
+.hub-buttons .btn:first-child{background:#abedff;border-color:#abedff;color:#072c48}.hub-buttons .btn:hover{filter:brightness(1.1)}
+.hub-directory{background:var(--card);color:var(--ink);border:1px solid var(--border);border-radius:18px;padding:clamp(16px,3vw,32px)}
+.hub-list-head{margin-bottom:20px}.hub-list-head h2{font-size:clamp(1.05rem,2vw,1.35rem);letter-spacing:-.035em}.hub-count{border-radius:8px;background:var(--soft);padding:2px 9px;font-size:.84rem;font-weight:650;color:var(--muted)}
+.hub-empty{background:var(--soft);border:1px dashed var(--border);border-radius:12px;padding:32px 15px;text-align:center}.hub-empty-icon{color:var(--primary);margin-bottom:8px}.hub-empty h3,.hub-client h3{font-size:1rem}.hub-empty p,.hub-client small{color:var(--muted);font-size:.86rem}.hub-empty p{margin:8px auto 0;max-width:47ch}
+.hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,275px),1fr));gap:14px}.hub-client{display:grid;gap:20px;align-content:space-between;border:1px solid var(--border);border-radius:12px;padding:17px;overflow-wrap:anywhere}.company-hub .alerttext:empty{display:none}
+@media(max-width:600px){.company-hub{gap:14px}.hub-hero:before{opacity:.52}.hub-buttons{gap:8px}.hub-buttons .btn{padding-inline:12px}.admin-brand{gap:8px}.hub-role{max-width:90%}}
