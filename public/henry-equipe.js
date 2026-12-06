@@ -28,9 +28,10 @@ function teamMode(q,last){
  const n=lessonText(q);
  if(/resum[ae] (?:a|nossa) conversa|quem (?:e o lider|lidera)|(?:gere|monte|crie) (?:um |o )?(?:relatorio|projeto)/.test(n))return false;
  const speaker=/\b(?:time|equipe|operacao|manutencao|qualidade|conferente|planejamento|operador[ae]?|cliente)\b.{0,45}\b(?:diz|disse|relat\w*|suspeit\w*|observ\w*|viu|inform\w*|apont\w*|afirm\w*)|\b(?:relatou|informou|disse que|suspeita (?:que|da|do|de))/.test(n);
- const ask=/como analista|como (?:voce )?(?:analisa|investigar|investigamos|testamos|verificamos)|analise (?:isso|os relatos|o relato|o que|a fala|as hipoteses|esse caso)|o que (?:acha|voce acha|podemos concluir|o time disse|a equipe (?:disse|relatou))|com base (?:no|nos|nesses)|(?:qual|quais) (?:seria[m]? |sao |a |o |as |os )*(?:hipotese|teste|evidencia|proximo passo)|quem disse o que/.test(n);
+ const ask=/o que pode (?:ser|ter acontecido)|como (?:a gente |podemos )?(?:testar|investigar|comprovar)|o que (?:eu )?testo|me ajude a investigar|como analista|como (?:voce )?(?:analisa|investigar|investigamos|testamos|verificamos)|analise (?:isso|os relatos|o relato|o que|a fala|as hipoteses|esse caso)|o que (?:acha|voce acha|podemos concluir|o time disse|a equipe (?:disse|relatou))|com base (?:no|nos|nesses)|(?:qual|quais) (?:seria[m]? |sao |a |o |as |os )*(?:hipotese|teste|evidencia|proximo passo)|quem disse o que/.test(n);
  const follow=last?.dialogue?.kind==='team'&&(/^(?:(?:e |entao |me |pode )*(?:de |da |dar |mostr|um exemplo|por que|como |mais |continue|detalh|proximo|explic|resum|o que))/.test(n)||teamStatements(q).length>0);
- return speaker||ask||follow;
+ const observed=henrySituation(n)&&teamStatements(q).length>0&&/\b(?:recebemos|identificamos|encontramos|observamos|constatamos|reclamou|relatou|falhou)|(?:caixas?|embalagens?) (?:chega\w* )?(?:rasgad|amassad|avariad)/.test(n);
+ return speaker||ask||follow||!!observed;
 }
 function hearingHenry(q,turns,p,author=''){
  if(!teamMode(q,turns.at(-1)))return null;
@@ -57,6 +58,8 @@ function hearingHenry(q,turns,p,author=''){
   paragraphs.push(s.question);
  }else{
   const material=notes.at(-1)?.item||p?.problem;
+  const caseRef=relatedHenryCase(corpus||material);
+  if(caseRef)paragraphs.push('Exemplo do dossiê, caso '+caseRef.id+': “'+caseRef.problem+'”. A causa descrita naquele caso foi “'+caseRef.cause+'”. Confira se essa condição existe na operação de vocês antes de adotá-la como hipótese.');
   paragraphs.push('Exemplo de teste\nPara investigar “'+material+'”, coloque lado a lado uma ocorrência e uma operação conforme na mesma condição. Anote em qual etapa surge a primeira diferença. Repita a comparação mantendo o produto e o turno equivalentes. Se a diferença também estiver presente nas unidades conformes, procure outra explicação.');
   paragraphs.push('Qual registro da mesma unidade permite verificar essa diferença e o que o controle decidiu na liberação?');
  }

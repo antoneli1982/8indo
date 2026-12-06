@@ -9,49 +9,48 @@ const {chromium}=require('playwright-core');
 const publicDir=path.resolve(__dirname,'../public');
 const mime={'.js':'text/javascript','.html':'text/html','.svg':'image/svg+xml','.css':'text/css','.woff2':'font/woff2'};
 const fakeCloud = `
-const masterMail='qa@example.invalid',masterLogin='qa';
-const testUser={uid:'qa-user',email:masterMail};
+const testUser={uid:'qa-user',email:'qa@example.invalid',emailVerified:true};
+const qaCompanies=[{id:'qa-company',name:'Empresa de teste',code:'QA'},{id:'qa-two',name:'Segunda empresa',code:'QB'}];
 function projectRow(){
  let row=JSON.parse(sessionStorage.getItem('qa.project')||'null');
  if(!row){const p=makeSamples()[0];p.id='qa-project';p.code='8D-001';p.demo=false;p.rev=1;
-  row={num:1,rev:1,body:JSON.stringify(p)};sessionStorage.setItem('qa.project',JSON.stringify(row));}
+  row={num:1,rev:1,body:JSON.stringify(p)};sessionStorage.setItem('qa.project',JSON.stringify(row))}
  return row;
 }
 const qaListeners=new Map();
 const qaKey=(c,id)=>c==='qa-company'&&id==='qa-project'?'qa.project':'qa.created.'+c+'.'+id;
 function qaRef(path=''){
- const [,company,,id]=path.split('/');
- const key=qaKey(company,id);
- const read=()=>key==='qa.project'?projectRow():JSON.parse(sessionStorage.getItem(key)||'null');
- const snap=()=>({val:read});
- const listeners=qaListeners.get(key)||new Set();qaListeners.set(key,listeners);
- return {push:()=>({key:'qa-'+Date.now()+'-'+Math.random().toString(36).slice(2)}),get:async()=>snap(),
-   on:(name,fn)=>{listeners.add(fn);fn(snap());return fn},off:(name,fn)=>listeners.delete(fn),
-   transaction:async edit=>{const row=edit(read());
-    if(row){sessionStorage.setItem(key,JSON.stringify(row));for(const fn of listeners)fn(snap())}
-    return {committed:!!row,snapshot:snap()}}
+ const [root,company,collection,id]=path.split('/');
+ const key=collection==='sequence'?'qa.seq.'+company:qaKey(company,id);
+ const read=()=>{
+  if(root==='members')return {login:'qa',master:true};
+  if(root==='directory')return Object.fromEntries(qaCompanies.map(c=>[c.id,c]));
+  if(collection==='sequence')return Number(sessionStorage.getItem(key)||(company==='qa-company'?1:0));
+  if(collection==='projects'&&!id){
+   const rows=Object.keys(sessionStorage).filter(k=>k.startsWith('qa.created.'+company+'.')).map(k=>JSON.parse(sessionStorage.getItem(k)));
+   if(company==='qa-company')rows.push(projectRow());
+   return Object.fromEntries(rows.map(row=>[JSON.parse(row.body).id,row]));
+  }
+  return key==='qa.project'?projectRow():JSON.parse(sessionStorage.getItem(key)||'null');
+ };
+ const snap=()=>({val:read,exists:()=>read()!==null});
+ const listeners=qaListeners.get(path)||new Set();qaListeners.set(path,listeners);
+ return {child:child=>qaRef(path+'/'+child),push:()=>({key:'qa-'+Date.now()+'-'+Math.random().toString(36).slice(2)}),get:async()=>snap(),
+  on:(name,fn)=>{listeners.add(fn);fn(snap());return fn},off:(name,fn)=>listeners.delete(fn),
+  transaction:async edit=>{
+   const previous=read(),value=edit(previous);
+   if(value===undefined)return {committed:false,snapshot:snap()};
+   const create=collection==='projects'&&id&&!previous;
+   if(create&&sessionStorage.getItem('qa.failOnce')==='1'){sessionStorage.removeItem('qa.failOnce');throw Error('Falha simulada antes da gravação')}
+   sessionStorage.setItem(key,JSON.stringify(value));for(const fn of listeners)fn(snap());
+   if(create&&sessionStorage.getItem('qa.loseAck')==='1'){sessionStorage.removeItem('qa.loseAck');throw Error('Resposta perdida após gravar')}
+   return {committed:true,snapshot:snap()};
+  }
  };
 }
-const firebase={auth:()=>({currentUser:testUser}),database:()=>({ref:qaRef})};
-async function apiCall(route,p){
- if(route==='me')return {login:'qa',master:true};
- if(route==='companies')return [{id:'qa-company',name:'Empresa de teste',code:'QA'},{id:'qa-two',name:'Segunda empresa',code:'QB'}];
- const [,company,projects]=route.split('/');
- if(projects==='projects'){
-  if(!p){const rows=Object.keys(sessionStorage).filter(k=>k.startsWith('qa.created.'+company+'.')).map(k=>JSON.parse(sessionStorage.getItem(k)));
-   if(company==='qa-company')rows.push(projectRow());return rows.map(row=>JSON.parse(row.body))}
-  if(sessionStorage.getItem('qa.failOnce')==='1'){sessionStorage.removeItem('qa.failOnce');throw Error('Falha simulada antes da gravação')}
-  const key=qaKey(company,p.id),old=JSON.parse(sessionStorage.getItem(key)||'null');
-  if(old&&old.rev!==p.rev)throw Error('Conflito de revisão');
-  const num=old?.num||Number(sessionStorage.getItem('qa.seq')||1)+1;
-  sessionStorage.setItem('qa.seq',String(num));
-  const info={rev:p.rev+1,code:'8D-'+String(num).padStart(3,'0'),updated:new Date().toISOString()};
-  sessionStorage.setItem(key,JSON.stringify({num,rev:info.rev,body:JSON.stringify({...p,...info})}));
-  if(sessionStorage.getItem('qa.loseAck')==='1'){sessionStorage.removeItem('qa.loseAck');throw Error('Resposta perdida após gravar')}
-  return info;
- }
- throw Error('Rota inesperada no teste: '+route);
-}
+const qaAuth={currentUser:testUser,onAuthStateChanged(fn){queueMicrotask(()=>fn(testUser));return ()=>{}}};
+const firebase={auth:()=>qaAuth,database:()=>({ref:qaRef})};
+firebase.app=()=>firebase;firebase.initializeApp=()=>firebase;
 `;
 
 test('uma única aba mantém conversa, projeto e formulário no desktop e no celular',{timeout:120000},async t=>{
@@ -70,7 +69,8 @@ test('uma única aba mantém conversa, projeto e formulário no desktop e no cel
  const page=await context.newPage();page.setDefaultTimeout(9500);
  const errors=[],searches=[];page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://www.gstatic.com/**',route=>route.fulfill({contentType:'text/javascript',body:''}));
- await page.route('**/cloud.js*',route=>route.fulfill({contentType:'text/javascript',body:fakeCloud}));
+ const productionCloud=await readFile(path.join(publicDir,'cloud.js'),'utf8');
+ await page.route('**/cloud.js*',route=>route.fulfill({contentType:'text/javascript',body:fakeCloud+'\n'+productionCloud}));
  await page.route('https://pt.wikipedia.org/**',route=>{
   searches.push(route.request().url());
   return route.fulfill({contentType:'application/json',headers:{'access-control-allow-origin':'*'},json:{query:{pages:[{pageid:17,title:'Jidoka',extract:'Jidoka permite interromper o processo ao detectar uma anomalia.'}]}}});
@@ -129,6 +129,9 @@ test('uma única aba mantém conversa, projeto e formulário no desktop e no cel
  assert.equal(example.count,1);assert.equal(example.fields,29);assert.ok(example.importOK>=5);
  assert.match(await page.locator('#view').innerText(),/Quantidades, ensaios e decisões são simulados/);
  await page.reload();await page.locator('[data-portal="open"][data-id="qa-company"]').click();
+ await page.locator('#view [data-a="stat"][data-v="closed"]').waitFor();
+ assert.equal(await page.locator('#view [data-a="stat"][data-v="closed"] strong').innerText(),'0');
+ assert.ok((await page.locator('#view').innerText()).includes(example.code));
  await page.locator('[data-a="nav"][data-v="projects"]').first().click();
  await page.getByRole('button',{name:new RegExp(example.code)}).first().click();
  assert.match(await page.locator('#view').innerText(),/Exemplo 8D/);

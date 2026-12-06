@@ -157,7 +157,7 @@ function followUpExample(subject){
 }
 function groundHenry(q,turns,p,i,invitation='',author=''){
  const lesson=teachHenry(q,turns,p);if(lesson)return lesson;
- if(!/\b(?:calcule|calcular|em ppm|qual (?:e )?a (?:taxa|porcentagem))\b/.test(lessonText(q))){
+ if(!/\b(?:calcule|calcular|em ppm|qual (?:e )?a (?:taxa|porcentagem))\b/.test(lessonText(q))&&(!henryCounts(q)||/como analista|o que (?:acha|voce acha|pode ser)|como (?:investig|test)/.test(lessonText(q)))){
   const analysis=hearingHenry(q,turns,p,author);if(analysis)return analysis;
  }
  const cx=henryQuestionContext(q,turns),n=cx.n;

@@ -140,3 +140,14 @@ test('continua o pedido de tema e aproveita os relatos do caso real sem inventar
  assert.match(p.steps[3].values[3],/fila com a ordem anterior/);assert.deepEqual(Array.from(p.rates),[4,200,1,400]);
  assert.equal(p.steps.flatMap(s=>s.files).length,0);assert.ok(p.steps.every(s=>!s.done));
 });
+
+test('o modo de falha orienta o projeto mesmo quando o nome do produto sugere outro tema',()=>{
+ function build(topic){return env.buildHenryProject({kind:'example',topic},[],null,'Gere um exemplo','Ivan')}
+ assert.match(build('Atraso na entrega de etiquetas').steps[3].values[0],/corte|reprograma/);
+ assert.match(build('Troca de etiquetas na expedição').steps[3].values[0],/reimpressão/);
+ assert.match(build('Avaria nas embalagens que chegaram ao estoque').steps[3].values[0],/apoio/);
+ const weld=build('Trinca em solda ponto de longarina');assert.doesNotMatch(weld.steps[3].values[0],/embalagem|apoio na transferência/);
+ assert.match(weld.steps[3].values[0],/eletrodo/);
+ const response=groundHenry('Estamos recebendo caixas amassadas. O que pode ser?',[],null,3);
+ assert.match(response.text,/embalagem no recebimento|mesma embalagem/);
+});

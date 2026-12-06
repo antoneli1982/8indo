@@ -31,6 +31,7 @@ function recordHenryAnswer(t,turn){
  t.pending=null;t.outbox.set(turn.id,{turn,state:'new'});rememberOutbox(t);drawHenry(t,'bottom');void syncHenry(t,turn.id);
 }
 async function prepareHenryCreation(t,request,history,p,turn){
+ if(request.kind==='draft'&&(p?.demo||p?.henryOrigin?.kind==='example')){p=null;history=history.filter(t=>t.dialogue?.kind==='team')}
  if(request.kind==='draft'&&!request.topic&&!p?.problem&&!teamNotes(history,turn.q,turn.author).length){
   turn.dialogue={kind:'report-topic'};
   turn.text='Que desvio devo usar para o projeto real? Me diga o que aconteceu e onde foi observado. Por exemplo: “Crie um projeto real sobre caixas com etiqueta trocada no embarque”.';

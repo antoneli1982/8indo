@@ -32,9 +32,8 @@ function henryReportRequest(q,turns){
 function situationForReport(topic){
  const known=henrySituation(topic);
  if(known||!topic)return known||henrySituations[0];
- const hit=similar(topic,'',1)[0];
- const keywords=terms(topic);
- const matched=hit&&terms(hit.problem).some(w=>keywords.includes(w));
+ const hit=relatedHenryCase(topic);
+ const matched=!!hit;
  const title=topic;
  const first=matched?hit.cause:'Após a troca de condição, o posto manteve um ajuste anterior incompatível com o requisito.';
  const action=matched?hit.action:'Conferir o ajuste contra o requisito antes de liberar a primeira unidade e sinalizar divergência.';
@@ -162,10 +161,10 @@ function buildHenryProject(request,turns,source,q,author){
  const useHistory=/com (?:base |os dados)|nosso caso|relato do time|dados da equipe|nossa conversa|esse caso|este caso/.test(lessonText(q))||!request.topic&&(request.kind==='draft'||!!source||turns.at(-1)?.dialogue?.kind==='team');
  const notes=teamNotes(useHistory?turns:[],q,author);
  const example=request.kind==='example';
- const topic=request.topic||source?.title||notes.at(-1)?.item||'Etiqueta de outra ordem na expedição';
+ const topic=request.topic||source?.title||notes.find(n=>henrySituation(n.item))?.item||notes[0]?.item||'Etiqueta de outra ordem na expedição';
  const theme=request.topic||notes.map(x=>x.item).join(' ')||source?.problem||topic;
  const s=situationForReport(theme);
- const title=(request.topic||source?.title||s.title).slice(0,155);
+ const title=(request.topic||source?.title||s.title).replace(/^Exemplo 8D · /i,'').slice(0,155);
  const observedPair=henryCounts(q)||[...(useHistory?turns:[])].reverse().map(t=>t.metric||henryCounts(t.q)).find(Boolean);
  const pair=observedPair&&observedPair.every(Number.isSafeInteger)&&observedPair[0]>0&&observedPair[0]<=observedPair[1]&&observedPair[1]<=1000000?observedPair:[8,200];
  const body=example?simulatedFields(s,pair):draftFields(s,topic,notes);

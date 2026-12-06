@@ -8,7 +8,7 @@ const henrySituations = [
   prediction:'Se o log já contiver a ordem incorreta, investigue a fila. Se o log estiver correto e a etiqueta física for de outra ordem, siga a etiqueta da impressão à aplicação.',
   escape:'A conferência lia o código do item, mas não comparava a ordem da caixa.',action:'Vincular a reimpressão à ordem ativa e bloquear a expedição quando a ordem lida divergir.',question:'O que consta no log de impressão da mesma caixa que apresentou a divergência?',
   why:['A caixa recebeu uma etiqueta de outra ordem.','A reimpressão recuperou a última ordem da fila.','A troca de ordem preservava o trabalho anterior.','A rotina de troca não invalidava trabalhos pendentes.','O requisito de reimpressão foi definido sem prever a troca de ordem.']},
- {key:'damage',match:/avaria|danific|rasgad|amassad|trinc|quebra|arqueamento|cantoneira|embalagem/,title:'Avaria em embalagens após movimentação',area:'Movimentação de materiais',unit:'embalagens',point:'transferência entre recebimento e estoque',defect:'havia dano na borda da embalagem',requirement:'A embalagem deve chegar com as bordas íntegras e o conteúdo protegido.',
+ {key:'damage',match:/arqueamento|cantoneira|embalagen?s? (?:avariad|rasgad|amassad|trincad)|caixas? (?:rasgad|amassad)|avaria (?:de|em) embalag/,title:'Avaria em embalagens após movimentação',area:'Movimentação de materiais',unit:'embalagens',point:'transferência entre recebimento e estoque',defect:'havia dano na borda da embalagem',requirement:'A embalagem deve chegar com as bordas íntegras e o conteúdo protegido.',
   first:'A embalagem ficou sem apoio na transferência e a borda recebeu a carga.',other:'O dano já estava presente na chegada e só foi percebido depois.',
   check:'Fotografe a mesma embalagem no recebimento, antes da transferência e após a movimentação. Compare-a com uma conforme do mesmo lote e confira a posição do apoio.',
   prediction:'Se a borda entrar íntegra e sair danificada apenas com o apoio deslocado, investigue a transferência. Se já chegar marcada, amplie a verificação para a origem.',
@@ -40,6 +40,28 @@ const henrySituations = [
   why:['A unidade avançou sem registro confirmado.','A passagem foi liberada após o sinal local.','O posto não aguardava o retorno do sistema.','A lógica de liberação não distinguia leitura de confirmação.','O requisito de integração omitia o tratamento de transação pendente.']}
 ];
 function henrySituation(value){
- const text=norm(value);
- return henrySituations.find(s=>s.match.test(text));
+ const n=norm(value);
+ // The reported failure takes precedence over an incidental product or department.
+ const goals=[
+  ['delay',/\b(?:atraso (?:de|na|no|em|da)|(?:entrega|pedido|embarque|despacho)s? (?:esta(?:o)? )?(?:atrasad|fora (?:do|de) prazo)|perd\w* (?:a janela|o prazo))/],
+  ['torque',/torque|aperto.{0,25}(?:baixo|alto|especificad|insuficiente)|parafusadeira/],
+  ['stock',/(?:diverg|diferenc|erro|falta|excesso|incorret).{0,28}(?:saldo|quantidade|inventario|contagem)|(?:saldo|inventario|quantidade).{0,20}(?:diverg|fisic|incorret|errad)/],
+  ['damage',/(?:caixa|embalag|contentor|palete|pallet|cantoneira).{0,24}(?:avari|trinc|rasg|amass|danific|quebr)|(?:avaria|rasgo|amassado|dano|trinca|quebra).{0,22}(?:caixa|embalag|contentor|palete|pallet|cantoneira)/],
+  ['label',/(?:etiquet|rotulo|rotulagem).{0,32}(?:troc|diverg|de outr[ao]|incorret|errad|mistur)|(?:troca|erro|mistura).{0,19}(?:etiquet|rotulo)|reimpressao/],
+  ['reader',/leitor.{0,28}(?:apitou|sem|nao|travou|falhou)|sem (?:registro de )?leitura|leitura.{0,20}(?:nao (?:registr|confirm)|sem confirm)/]
+ ];
+ const target=goals.find(([,re])=>re.test(n));
+ return target?henrySituations.find(p=>p.key===target[0]):henrySituations.find(p=>p.match.test(n));
+}
+
+function relatedHenryCase(topic){
+ const keywords=terms(topic);
+ if(keywords.length<2)return null;
+ const cases=similar(topic,'',6);
+ for(const c of cases){
+  const titleWords=terms(c.problem);
+  const shared=keywords.filter(w=>titleWords.includes(w));
+  if(shared.length>=2&&shared.length>=Math.min(4,Math.ceil(keywords.length*.4)))return c;
+ }
+ return null;
 }
