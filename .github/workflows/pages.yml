@@ -51,7 +51,7 @@ jobs:
           import {readFile} from 'node:fs/promises';
           import {setTimeout as wait} from 'node:timers/promises';
           const site='https://8indo.unismartsolution.com.br/';
-          const assets=['henry-chat.js','guia-8d.js','guia-8d.css','matriz-5w2h.js','ishikawa.js','ferramentas-visuais.css','screens.js','events.js','cloud.js'];
+          const assets=['henry.js','henry-chat.js','henry-chat.css','henry-history.js','henry-etapa.js','henry-formulario.js','guia-8d.js','guia-8d.css','matriz-5w2h.js','ishikawa.js','ferramentas-visuais.css','screens.js','events.js','cloud.js'];
           const normalize=text=>text.trim().replaceAll('\r','');
           const cloudScript=(await readFile('public/index.html','utf8')).match(/src="cloud\.js[^"]*"/)[0];
           const expected=await Promise.all(assets.map(async name=>normalize(await readFile('public/'+name,'utf8'))));

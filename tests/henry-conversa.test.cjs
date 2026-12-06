@@ -5,10 +5,50 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..', 'public');
-const files = ['casos','model','advisor','criterios8d','henry','henry-situacoes','henry-conceitos','henry-equipe','henry-projeto','henry-memoria','henry-search','henry-model'];
+const files = ['casos','model','advisor','criterios8d','henry','henry-situacoes','henry-conceitos','henry-equipe','henry-projeto','henry-memoria','henry-search','henry-model','henry-etapa'];
 const env = vm.createContext({ window: {}, btoa, atob });
 for (const file of files) vm.runInContext(fs.readFileSync(path.join(root,file+'.js'),'utf8'), env, {filename:file+'.js'});
 const {groundHenry,makeSamples,henryMessages,henrySupportedDraft} = env;
+const stageSpecs=vm.runInContext('STAGES',env);
+function stageCase(stage,field=null){
+ const project=makeSamples()[0];project.steps[stage].values={};
+ const context={stage,field,waiting:null,fill:true,base:{}};
+ return {project,context,ask:(q,turns=[])=>env.henryStageReply(q,project,context,turns)};
+}
+test('os campos de D1 a D8 aceitam o relato do operador pelo nome e pelo seletor',()=>{
+ for(const [i,s] of stageSpecs.entries()){
+  for(const [j,name] of s.fields.entries()){
+   const byName=stageCase(i).ask('Registre '+name+': informação do turno B');
+   assert.equal(byName.changes.length,1,name);
+   assert.equal(byName.changes[0].field,j,name);
+   assert.equal(byName.changes[0].value,'informação do turno B',name);
+   assert.equal(stageCase(i,j).ask('Foi observado no segundo turno.').changes[0].field,j);
+  }
+ }
+});
+test('o consultor separa relatos, consulta, correções e pedidos de novos projetos',()=>{
+ const {ask,context,project}=stageCase(1);
+ const draft=ask('Preencha a D2: defeito: fita frouxa; local: doca 3, turno B; quantidade: 3 de 80 caixas');
+ assert.deepEqual(Array.from(draft.changes,c=>[c.field,c.value]),[[0,'fita frouxa'],[2,'doca 3, turno B'],[3,'3 de 80 caixas']]);
+ assert.deepEqual(Object.keys(project.steps[1].values),[]);
+ assert.equal(ask('O que é um Ishikawa?'),null);
+ assert.match(ask('Como preencho este campo?').text,/Qual peça/);
+ assert.equal(ask('Crie um novo projeto 8D sobre etiquetas'),null);
+ assert.match(ask('Preencha a D3: lote 24').text,/abra essa etapa/);
+ assert.equal(ask('Não preencha agora').cancel,true);
+ assert.match(ask('Registre no campo 4: 90 de 80 caixas').text,/Confira a contagem/);
+ assert.equal(context.waiting,3);assert.equal(ask('3 de 80 caixas').changes[0].field,3);
+});
+test('Henry reaproveita fatos da disciplina e mantém hipóteses em investigação',()=>{
+ const {ask,project}=stageCase(1);const field=project.steps[1].values;field[0]='Texto mantido';
+ const turns=[{stage:0,q:'Local: sede da gerência'},{stage:1,q:'Local: Doca 5; Quantidade: 2 de 30 caixas'}];
+ assert.deepEqual(Array.from(ask('Preencha com base no que conversamos',turns).changes,c=>[c.field,c.value]),[[2,'Doca 5'],[3,'2 de 30 caixas']]);
+ const d4=stageCase(3);d4.project.tools=[{type:'fish',stage:3,rows:[{label:'Talvez seja a tensão'}]},{type:'why',stage:3,track:'Ocorrência',verdict:'Em análise',test:'',conclusion:'Talvez seja a tensão'}];
+ assert.equal(d4.ask('Preencha a etapa').changes,undefined);
+ d4.project.tools[1].verdict='Verificada';d4.project.tools[1].test='Com a guia solta a fita escapou nos dois ensaios';d4.project.tools[1].conclusion='Folga na guia';
+ const verified=d4.ask('Preencha a etapa');
+ assert.deepEqual(Array.from(verified.changes,c=>c.field),[0,3]);
+});
 function talk(questions, project=null){
  const turns=[];
  for(const q of questions)turns.push({q,...groundHenry(q,turns,project,3)});

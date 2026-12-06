@@ -443,3 +443,78 @@ test('gravações concorrentes preservam a versão salva e o texto do formulári
   assert.equal(await page.evaluate(() => qaListeners.get('companies/qa-company/projects/qa-project').size), 0);
   assert.deepEqual(errors, []);
 });
+
+test('consultar, ditar e salvar os campos da etapa no projeto existente', {timeout:75000}, async t=>{
+ const {page,errors}=await openTestApp(t);
+ await page.evaluate(()=>{
+  class LocalSpeech{
+   get processLocally(){return true} set processLocally(v){window.qaLocalVoice=v}
+   static async available(){return 'available'}
+   start(){this.onresult({resultIndex:0,results:[Object.assign([{transcript:'Doca 2 no turno B'}],{isFinal:true})]});this.onend()}
+   abort(){}
+  }
+  window.SpeechRecognition=LocalSpeech;
+ });
+ const project=()=>page.evaluate(()=>JSON.parse(JSON.parse(sessionStorage.getItem('qa.project')).body));
+ const open=async()=>{
+  await page.locator('[data-portal="open"][data-id="qa-company"]').click();
+  await page.locator('button[data-a="open"][data-v="qa-project"]').first().click();
+ };
+ await open();
+ for(let i=0;i<8;i++){
+  await page.locator('.stagebtn[data-v="'+i+'"]').click();
+  assert.equal(await page.getByRole('button',{name:'Preencher com Henry',exact:true}).isVisible(),true);
+ }
+ await page.locator('.stagebtn[data-v="1"]').click();
+ const form=page.locator('form[data-form="stage"]'),chat=page.locator('#henry-chat');
+ const consult=page.getByRole('button',{name:'Consultar Henry',exact:true});
+ const fill=page.getByRole('button',{name:'Preencher com Henry',exact:true});
+ const send=async q=>{
+  await chat.locator('#henry-input').fill(q);await chat.locator('.henry-send').click();
+  const mine=chat.locator('.henry-line.mine').filter({has:page.getByText(q,{exact:true})}).last();
+  return mine.locator('xpath=following-sibling::*[1]');
+ };
+ const before=await project();
+ await consult.click();await chat.locator('#henry-stage-label').filter({hasText:'D2'}).waitFor();
+ const guidance=await send('O que falta nesta etapa?');
+ await guidance.locator('.henry-bubble').filter({hasText:'D2'}).waitFor();
+ assert.equal(await guidance.locator('[data-henry-apply]').count(),0);
+ await chat.locator('.henry-close').click();
+ assert.deepEqual((await project()).steps,before.steps);
+ await form.locator('[name="f1"]').fill('Duas fitas tensionadas por pallet');
+ await fill.click();await chat.locator('#henry-stage-field').selectOption('2');
+ await chat.getByRole('button',{name:'Ditar',exact:true}).click();
+ assert.equal(await chat.locator('#henry-input').inputValue(),'Doca 2 no turno B');
+ assert.equal(await page.evaluate(()=>window.qaLocalVoice),true);
+ assert.equal(await chat.getByText('Doca 2 no turno B',{exact:true}).count(),0);
+ await chat.locator('#henry-stage-field').selectOption('');
+ const proposal=await send('Preencha a D2: defeito: cinta frouxa; local: Doca 2 no turno B; quantidade: 3 de 80 pallets');
+ const apply=proposal.getByRole('button',{name:'Aplicar e salvar na D2'});
+ await apply.waitFor();assert.equal(await proposal.locator('dt').count(),3);
+ assert.equal((await project()).steps[1].values[0],before.steps[1].values[0]);
+ await apply.click();
+ await proposal.getByText('Rascunho salvo na D2.').waitFor();
+ await chat.locator('.henry-close').click();
+ const saved=await project();
+ assert.deepEqual(Array.from({length:4},(_,j)=>saved.steps[1].values[j]),['cinta frouxa','Duas fitas tensionadas por pallet','Doca 2 no turno B','3 de 80 pallets']);
+ assert.equal(saved.steps[1].done,false);assert.equal(saved.steps[0].done,true);
+ assert.deepEqual(saved.tools,before.tools);
+ assert.equal(await form.locator('[name="f3"]').inputValue(),'3 de 80 pallets');
+ await page.reload();await open();await page.locator('.stagebtn[data-v="1"]').click();
+ assert.equal(await form.locator('[name="f2"]').inputValue(),'Doca 2 no turno B');
+ await fill.click();const revised=await send('Registre local: Doca 4');
+ const button=revised.getByRole('button',{name:'Aplicar e salvar na D2'});await button.waitFor();
+ await page.evaluate(async()=>{
+  const ref=firebase.database().ref('companies/qa-company/projects/qa-project');
+  await ref.transaction(row=>{
+   const p=JSON.parse(row.body);p.steps[1].values[2]='Doca 6 registrada por outro operador';p.rev=row.rev+1;
+   return {...row,rev:p.rev,body:JSON.stringify(p)};
+  });
+ });
+ await button.click();await revised.getByRole('alert').filter({hasText:'Outra pessoa alterou'}).waitFor();
+ assert.equal((await project()).steps[1].values[2],'Doca 6 registrada por outro operador');
+ await chat.locator('#henry-scope').selectOption('');
+ assert.equal(await chat.locator('#henry-stage-settings').isVisible(),false);
+ assert.equal(await chat.locator('[data-henry-apply]').count(),0);
+ assert.deepEqual(errors,[]);
+});

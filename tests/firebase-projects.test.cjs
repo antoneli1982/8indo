@@ -55,3 +55,35 @@ test('Firebase salva com cache vazio e protege a edição concorrente', {timeout
   assert.equal(saved.code, first.code);
   assert.equal(saved.tools[0].rows.length, 1);
 });
+
+function openHenryClient(env,uid){
+ const database=env.authenticatedContext(uid,{email:uid+'@example.invalid',email_verified:true}).database();
+ const firebase={database:()=>database,auth:()=>({currentUser:{uid}})};
+ const scope=vm.createContext({firebase,operator:{login:uid}});
+ for(const file of ['model','forms','henry-history','henry-formulario']){
+  vm.runInContext(readFileSync(path.join(root,'public',file+'.js'),'utf8'),scope,{filename:file+'.js'});
+ }
+ return scope.saveHenryStage;
+}
+test('dois consultores podem preencher campos distintos e uma proposta repetida é idempotente', {timeout:45000},async t=>{
+ const env=await initializeTestEnvironment({projectId:'demo-8indo',database:{host:'127.0.0.1',port:9000,rules}});
+ t.after(()=>env.cleanup());
+ const company='consultoria',project='p-d2';
+ const initial={id:project,rev:1,ford:true,chats:[],steps:Array.from({length:8},()=>({values:{},done:true,review:'revisado'}))};
+ await env.withSecurityRulesDisabled(async ctx=>{
+  await ctx.database().ref('members').update({lia:{company},bia:{company}});
+  await ctx.database().ref('companies/'+company+'/projects/'+project).set({num:1,rev:1,body:JSON.stringify(initial)});
+ });
+ function propose(uid,id,field,value,base=''){
+  const save=openHenryClient(env,uid),turn={id,at:new Date().toISOString(),stage:1,q:'Preencher D2',text:'Proposta',author:uid};
+  return ()=>save({uid,company,project},1,turn,{edits:[{field,base,value}],rates:null});
+ }
+ const defect=propose('lia','p1',0,'Cinta frouxa'),place=propose('bia','p2',2,'Doca 3');
+ await Promise.all([defect(),place()]);
+ const again=await defect();
+ assert.equal(again.rev,3);assert.equal(again.chats.length,2);
+ assert.equal(again.steps[1].values[0],'Cinta frouxa');assert.equal(again.steps[1].values[2],'Doca 3');
+ assert.equal(again.steps[0].done,true);assert.equal(again.steps[1].done,false);
+ await assert.rejects(propose('bia','p3',2,'Doca 4'),/Outra pessoa alterou/);
+ const latest=await propose('bia','p4',2,'Doca 4','Doca 3')();assert.equal(latest.steps[1].values[2],'Doca 4');
+});

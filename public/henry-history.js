@@ -42,15 +42,20 @@ async function saveHenryTurn(scope,turn){
   window.dispatchEvent(new Event('henry-personal-save'));return;
  }
  const ref=firebase.database().ref('companies/'+scope.company+'/projects/'+scope.project);
- await ref.get();
- const transaction=await ref.transaction(row=>{
-  if(!row)return null;
-  const p=JSON.parse(row.body);
-  if((p.chats||[]).some(c=>c.id===turn.id))return;
-  p.chats=[...(p.chats||[]),turn];p.rev=row.rev+1;p.updated=stamp();
-  return {...row,rev:p.rev,body:JSON.stringify(p)};
- },undefined,false);
- const row=transaction.committed?transaction.snapshot.val():(await ref.get()).val();
+ // A consulta também pode terminar depois de o operador fechar a janela.
+ const keepCached=ref.on('value',()=>{});
+ let row;
+ try{
+  await ref.get();
+  const transaction=await ref.transaction(current=>{
+   if(!current)return;
+   const p=JSON.parse(current.body);
+   if((p.chats||[]).some(c=>c.id===turn.id))return;
+   p.chats=[...(p.chats||[]),turn];p.rev=current.rev+1;p.updated=stamp();
+   return {...current,rev:p.rev,body:JSON.stringify(p)};
+  },undefined,false);
+  row=(transaction.committed?transaction.snapshot:await ref.get()).val();
+ }finally{ref.off('value',keepCached)}
  if(!row)throw Error('O projeto ficou indisponível.');
  const saved=JSON.parse(row.body);
  if(!saved.chats.some(c=>c.id===turn.id))throw Error('A mensagem ainda não foi sincronizada.');

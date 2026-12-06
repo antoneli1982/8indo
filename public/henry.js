@@ -49,7 +49,9 @@ function henryNeed(p,i){
  return '';
 }
 function henryIntervention(p,i){
- const question=henryNeed(p,i);if(!question)return '';
+ const question=henryNeed(p,i);
+ if(p.ford)return '<section class="fordcard henry-stage-entry"><div class="row"><img class="avatar" src="henry-blink.svg" alt=""><div><b>Henry 8D</b><small>Gestor virtual da D'+(i+1)+'</small></div></div><div class="actions"><button type="button" class="btn" data-henry-open="stage">Consultar Henry</button><button type="button" class="btn primary" data-henry-open="stage-fill">Preencher com Henry</button></div></section>';
+ if(!question)return '';
  return '<section class="fordcard stack"><div class="row"><img class="avatar" src="henry-blink.svg" alt=""><b>Henry 8D · D'+(i+1)+'</b></div><p>'+esc(question)+'</p>'+'<button class="btn" data-henry-open="stage">Conversar sobre este ponto</button>'+'</section>';
 }
 function reviewObservation(i,reply){
