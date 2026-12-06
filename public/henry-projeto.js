@@ -180,6 +180,16 @@ function buildHenryProject(request,turns,source,q,author){
  }
  if(body.rates){p.rates=body.rates;if(example)attachSimulatedRecords(p)}
  fillReportTools(p,s,example,pair);
+ if(example&&s.key==='strapping'){
+  p.steps[4].values[1]='No exercício, a fixação em cruz deixou folgas; a fixação dupla com cantoneiras foi a alternativa escolhida. Verificar risco de esmagamento e compatibilidade da fita.';
+  p.steps[4].values[2]='Em área isolada, comparar configurações com a mesma carga. Aceitar somente se todas as pilhas permanecerem estáveis, sem folgas ou danos e com tensão dentro do padrão aprovado.';
+  p.steps[4].values[3]='Resultado fictício: 10 de 10 cargas com fixação dupla passaram no ensaio controlado; 10 desafios de folga foram detectados pelo novo controle. Nenhum resultado é medição real.';
+  p.steps[5].values[1]='Antes: '+pair[0]+' de '+pair[1]+' pallets com folga ('+(100*pair[0]/pair[1]).toLocaleString('pt-BR')+'%). Depois: 0 de '+p.rates[3]+' pallets (0%). Dados simulados.';
+  p.steps[6].values[0]='Atualizar o padrão de arqueamento com fotos, posição das fitas e cantoneiras, limites aprovados de tensão e reação a folgas. Revisar a análise de riscos (PFMEA) e o plano de controle.';
+  p.steps[7].values[0]='Ter fita no pallet não garante que todas as embalagens estejam firmes. Conferir a estabilidade de cada pilha e bloquear cargas com folga.';
+  const validation=p.tools.find(t=>t.stage===5&&t.type==='check');validation.rows[0].evidence=p.steps[4].values[3];validation.rows[1].evidence=p.steps[5].values[1];
+  const plan=p.tools.find(t=>t.stage===4&&t.type==='plan');plan.rows.push({id:uid(),vals:['Treinar e conferir todas as pilhas','Evitar liberação de carga frouxa',s.point,day(-7),'Qualidade e operação','Usar padrão ilustrado e registrar inspeção antes da liberação','R$ 120,00 (simulado)'],status:'Concluída'});
+ }
  return p;
 }
 function reportPreview(p){
