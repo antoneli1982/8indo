@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Testar respostas técnicas e continuidade da conversa
         run: node --test tests/henry-conversa.test.cjs
-      - name: Validar a conversa no Chrome em desktop e celular
+      - name: Validar a conversa e o guia 8D no Chrome em desktop e celular
         env:
           NODE_PATH: ${{ runner.temp }}/henry-qa/node_modules
         run: |
@@ -36,7 +36,7 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
-      - name: Conferir o Henry no domínio da Uni Smart
+      - name: Conferir o Henry e o guia 8D no domínio da Uni Smart
         env:
           RELEASE_SHA: ${{ github.sha }}
         run: |
@@ -45,8 +45,9 @@ jobs:
           import {readFile} from 'node:fs/promises';
           import {setTimeout as wait} from 'node:timers/promises';
           const site='https://8indo.unismartsolution.com.br/';
-          const asset='henry-chat.js';
-          const expected=(await readFile('public/'+asset,'utf8')).trim().replaceAll('\r','');
+          const assets=['henry-chat.js','guia-8d.js','guia-8d.css'];
+          const normalize=text=>text.trim().replaceAll('\r','');
+          const expected=await Promise.all(assets.map(async name=>normalize(await readFile('public/'+name,'utf8'))));
           for(let attempt=1;attempt<=6;attempt++){
             try{
               const get=async path=>{
@@ -54,9 +55,12 @@ jobs:
                 const res=await fetch(url,{signal:AbortSignal.timeout(10000)});
                 assert.ok(res.ok,'HTTP '+res.status+' em '+url.pathname);return await res.text();
               };
-              const [html,code]=await Promise.all([get(''),get(asset)]);
-              assert.ok(html.includes(asset)&&html.includes('henry-search.js'));
-              assert.ok(code.trim().replaceAll('\r','')===expected,'O domínio ainda está servindo a versão anterior do Henry');
+              const [html,...files]=await Promise.all(['',...assets].map(get));
+              assert.ok(html.includes('henry-search.js'));
+              for(const [i,name] of assets.entries()){
+                assert.ok(html.includes(name),'Referência ausente no site: '+name);
+                assert.ok(normalize(files[i])===expected[i],'O domínio ainda serve uma versão diferente de '+name);
+              }
               console.log('Versão publicada confirmada em '+site);break;
             }catch(error){if(attempt===6)throw error;await wait(4000)}
           }
