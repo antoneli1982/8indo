@@ -247,3 +247,106 @@ test('linha do tempo D0 a D8 no desktop e no celular', {timeout: 45000}, async t
  await dialog.getByRole('button', {name: 'Fechar', exact: true}).click();
  assert.deepEqual(errors, []);
 });
+
+async function openSampleTool(page, discipline, title) {
+  await page.locator('[data-portal="open"][data-id="qa-company"]').click();
+  await page.locator('button[data-a="open"][data-v="qa-project"]').first().click();
+  await page.locator(`.stagebtn[data-v="${discipline - 1}"]`).click();
+  await page.locator('.toolitem').filter({hasText: title}).click();
+}
+
+test('matriz 5W2H na edição, no celular e nos dois relatórios impressos', {timeout:45000}, async function planReport(t) {
+  const {page, errors} = await openTestApp(t);
+  await openSampleTool(page, 3, 'Plano de contenção');
+  const table = page.getByRole('table', {name: 'Matriz 5W2H de Plano de contenção', exact: true});
+  for (const name of ['O quê','Por quê','Onde','Quando','Quem','Como','Quanto custa','Situação']) {
+    assert.equal(await table.getByRole('columnheader', {name, exact: true}).count(), 1);
+  }
+  assert.match(await table.innerText(), /Conferir os lotes segregados/);
+  assert.equal(await table.locator('tbody td').nth(5).innerText(), 'Sem registro');
+  const firstId = await table.locator('.plan-edit').getAttribute('data-v');
+  await table.getByRole('button', {name: /Editar ação/}).click();
+  const form = page.locator('#modal form[data-form="row"]');
+  await form.locator('[name="v3"]').fill('2026-12-10');
+  await form.locator('[name="v5"]').fill('Comparar referência <A> & <B>');
+  await form.locator('[name="v6"]').fill('0');
+  await form.getByRole('button', {name:'Salvar registro'}).click();
+  await table.getByText('Comparar referência <A> & <B>').waitFor();
+  assert.equal(await table.locator('.plan-edit').getAttribute('data-v'), firstId);
+  assert.equal(await table.locator('time').innerText(), '10/12/2026');
+  assert.equal(await table.locator('tbody td').nth(5).innerText(), '0');
+  await page.getByRole('button', {name: 'Adicionar ação'}).click();
+  await form.locator('[name="v0"]').fill('Conferir o segundo lote');
+  await form.getByRole('button', {name:'Salvar registro'}).click();
+  await table.getByText('Conferir o segundo lote').waitFor();
+  assert.equal(await table.locator('tbody tr').count(), 2);
+  await page.setViewportSize({width: 320, height: 690});
+  const fits = await table.evaluate(el => {
+    const s = el.parentElement;
+    s.scrollLeft = s.scrollWidth;
+    const bounds = s.getBoundingClientRect();
+    const last = el.querySelector('thead th:last-child').getBoundingClientRect();
+    return s.scrollLeft > 0 && last.right <= bounds.right+1 && document.documentElement.scrollWidth <= innerWidth+1;
+  });
+  assert.ok(fits, 'A última coluna deve ficar acessível sem deslocar a página.');
+  await page.setViewportSize({width: 1360, height: 870});
+  await page.evaluate(() => { window.print = () => window.dispatchEvent(new Event('beforeprint')); });
+  await page.getByRole('button', {name:'Imprimir 5W2H / PDF'}).click();
+  const print = page.locator('#print');
+  await print.locator('.plan-print .plan-table').waitFor({state: 'attached'});
+  assert.equal(await print.locator('.reportsec,button').count(), 0);
+  assert.equal(await print.locator('.plan-table tbody tr').count(), 2);
+  assert.match(await print.textContent(), /Empresa de teste/);
+  await page.emulateMedia({media:'print'});
+  assert.equal(await print.locator('.plan-scroll').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
+  assert.equal(await print.locator('thead').evaluate(el=>getComputedStyle(el).display), 'table-header-group');
+  await page.emulateMedia({media:'screen'});
+  await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+  assert.equal(await print.locator('*').count(), 0);
+  await page.locator('#side [data-v="reports"]').click();
+  await page.getByRole('button', {name:'Imprimir / PDF'}).click();
+  await print.locator('.reportsec .plan-table tbody tr').last().waitFor({state:'attached'});
+  assert.equal(await print.locator('.plan-print').count(), 0);
+  assert.equal(await print.locator('.reportsec').count(), 9);
+  assert.equal(await print.locator('.plan-table tbody tr').count(), 2);
+  assert.equal(await print.locator('.fish-figure .fish-plate').count(), 6);
+  assert.equal(await print.locator('button').count(), 0);
+  const ids = await page.locator('g[id$="-assembly"]').evaluateAll(nodes => nodes.map(n=>n.id));
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(errors, []);
+});
+
+test('Ishikawa filtra as seis famílias e reflete as hipóteses do projeto', {timeout:45000}, async function fishFamilies(t) {
+  const {page, errors} = await openTestApp(t);
+  await openSampleTool(page, 4, 'Mapa de causas do picking');
+  const figure = page.locator('#view .fish-figure');
+  assert.equal(await figure.getByRole('button').count(), 6);
+  const currentProblem = await page.evaluate(()=>selected().problem);
+  assert.equal(await figure.locator('figcaption strong').innerText(), currentProblem);
+  const before = await page.evaluate(()=>JSON.stringify(getTool(selected()).rows));
+  await figure.getByRole('button', {name:'Máquina, 1 hipótese', exact:true}).press('Enter');
+  assert.equal(await figure.locator('[aria-pressed=true]').getAttribute('data-v'), 'Máquina');
+  assert.equal(await page.locator('#view .datarow').count(), 1);
+  assert.match(await page.locator('#view .datarow').innerText(), /reimpressão/);
+  assert.equal(await page.evaluate(()=>JSON.stringify(getTool(selected()).rows)), before);
+  await page.setViewportSize({width: 320, height: 690});
+  await figure.locator('.fish-tall').waitFor();
+  assert.equal(await figure.locator('.fish-wide').isVisible(), false);
+  for (const plate of await figure.getByRole('button').all()) {
+    const box = await plate.boundingBox();
+    assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= 320);
+  }
+  await figure.getByRole('button', {name:'Material, 0 hipóteses', exact:true}).click();
+  await page.getByText('Nenhuma hipótese registrada nesta família.').waitFor();
+  await page.getByRole('button', {name:'Adicionar hipótese'}).click();
+  const form = page.locator('#modal form[data-form="row"]');
+  assert.equal(await form.locator('[name="family"]').inputValue(), 'Material');
+  await form.locator('[name="label"]').fill('Adesivo do lote de etiquetas sob avaliação');
+  await form.getByRole('button', {name:'Salvar registro'}).click();
+  await figure.getByRole('button', {name:'Material, 1 hipótese', exact:true}).waitFor();
+  assert.equal(await page.locator('#view .datarow').count(), 1);
+  await page.getByRole('button', {name:'Todas as famílias'}).click();
+  assert.equal(await page.locator('#view .datarow').count(), 4);
+  assert.equal(await figure.locator('[aria-pressed=true]').count(), 0);
+  assert.deepEqual(errors, []);
+});

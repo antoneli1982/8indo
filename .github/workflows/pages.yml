@@ -36,7 +36,7 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_attempt }}
-      - name: Conferir o Henry e o guia 8D no domínio da Uni Smart
+      - name: Conferir a versão publicada no domínio da Uni Smart
         env:
           RELEASE_SHA: ${{ github.sha }}
         run: |
@@ -45,7 +45,7 @@ jobs:
           import {readFile} from 'node:fs/promises';
           import {setTimeout as wait} from 'node:timers/promises';
           const site='https://8indo.unismartsolution.com.br/';
-          const assets=['henry-chat.js','guia-8d.js','guia-8d.css'];
+          const assets=['henry-chat.js','guia-8d.js','guia-8d.css','matriz-5w2h.js','ishikawa.js','ferramentas-visuais.css','screens.js','events.js'];
           const normalize=text=>text.trim().replaceAll('\r','');
           const expected=await Promise.all(assets.map(async name=>normalize(await readFile('public/'+name,'utf8'))));
           for(let attempt=1;attempt<=6;attempt++){

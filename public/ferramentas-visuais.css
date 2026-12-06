@@ -1,0 +1,98 @@
+.tool-workspace-wide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.tool-workspace-wide > .stack, .tool-detail:has(.plan-sheet) > .stack { grid-template-columns: minmax(0, 1fr); }
+.plan-sheet, .fish-figure { min-width: 0; max-width: 100%; margin: 0; container-type: inline-size; font-family: Montserrat, "Segoe UI", sans-serif; }
+.plan-sheet { border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.plan-sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; }
+.plan-sheet-head h3 { display: inline-flex; align-items: center; gap: 8px; color: var(--ink); font-size: .95rem; }
+.plan-sheet-head h3 svg { color: var(--primary); }
+.plan-sheet-head > span { color: var(--muted); font-size: .76rem; white-space: nowrap; }
+.plan-sheet .plan-scroll-help { display: none; margin: 0; padding: 0 14px 7px; color: var(--muted); font-size: .75rem; }
+.plan-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; border-radius: 0 0 11px 11px; }
+.plan-scroll:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.plan-table { table-layout: fixed; border-spacing: 0; border-collapse: separate; width: 100%; min-width: 54rem; text-align: left; font-size: .83rem; line-height: 1.45; }
+.plan-what { width: 17%; } .plan-why { width: 15%; } .plan-where { width: 11%; } .plan-when { width: 10%; }
+.plan-who { width: 10%; } .plan-how { width: 17%; } .plan-cost { width: 10%; } .plan-state { width: 10%; }
+.plan-table :is(th, td) { vertical-align: top; padding: 11px 10px; border-top: 1px solid var(--border); border-right: 1px solid var(--border); overflow-wrap: anywhere; white-space: pre-line; }
+.plan-table tr > :last-child { border-right: 0; }
+.plan-table thead th { vertical-align: bottom; background: var(--soft); color: var(--ink); font-size: .82rem; }
+.plan-table thead small { display: block; color: var(--muted); font-size: .64rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.plan-table tbody tr { background: var(--card); }
+.plan-table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--soft) 55%, var(--card)); }
+.plan-table tbody th { background: inherit; font-weight: 650; }
+.plan-table time { font-variant-numeric: tabular-nums; }
+.plan-blank, .plan-empty { color: var(--muted); }
+.plan-table .plan-empty { padding: 18px 14px; }
+.plan-edit { display: flex; gap: 5px; align-items: center; border: 1px solid var(--border); border-radius: 7px; background: var(--card); color: var(--primary); margin-top: 8px; min-height: 30px; padding: 3px 8px; font-size: .76rem; font-weight: 650; }
+.plan-edit:hover { border-color: var(--primary); }
+.plan-status { display: inline-block; max-width: 100%; padding: 3px 7px; border-radius: 6px; font-size: .74rem; font-weight: 650; line-height: 1.3; background: var(--soft); color: var(--muted); }
+.plan-status.is-done { background: var(--tealbg); color: var(--teal); }
+.plan-status.is-active { background: var(--bluebg); color: var(--blue); }
+.reportsec .plan-sheet, .plan-print .plan-sheet { margin-top: 10px; }
+@container (max-width: 53.99rem) {
+  .plan-sheet .plan-scroll-help { display: block; }
+  .plan-table tr > th:first-child { position: sticky; left: 0; z-index: 1; box-shadow: 2px 0 3px #0e254510; }
+}
+@container (max-width: 20rem) {
+  .plan-table tr > th:first-child { position: static; box-shadow: none; }
+}
+@media (pointer: coarse) { .plan-edit { min-height: 44px; } }
+
+.fish-figure { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--card); }
+.fish-board { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(ellipse at 32% 15%, #325365 0, #1b3545 38%, #122a38 70%, #0c202d 100%); }
+.fish-board::before { position: absolute; content: ""; inset: 26% -18% -24%; z-index: -1; pointer-events: none; transform: perspective(560px) rotateX(47deg); background-image: linear-gradient(#93c2ce14 1px, transparent 1px), linear-gradient(90deg, #93c2ce14 1px, transparent 1px); background-size: 29px 29px; mask-image: linear-gradient(transparent, #000 42%); }
+.fish-projection { position: relative; width: 100%; max-width: 1150px; margin-inline: auto; aspect-ratio: 860 / 278; }
+.fish-defs { position: absolute; width: 0; height: 0; pointer-events: none; }
+.fish-wide, .fish-tall { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
+.fish-tall { display: none; }
+.fish-hit { cursor: pointer; pointer-events: stroke; }
+.fish-plate { position: absolute; left: var(--fish-x); width: min(20%, 151px); transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 8px; min-height: 35px; line-height: 1.12; border: 1px solid #7795a8; border-radius: 8px; background: linear-gradient(155deg, #324e60, #20394b); color: #f2f7fb; text-align: left; font: 620 clamp(.72rem, 1.5cqw, .86rem)/1.15 Montserrat, "Segoe UI", sans-serif; box-shadow: inset 0 1px 0 #bad8e033, 0 3px 7px #06161f4d; }
+.fish-upper { top: 7%; } .fish-lower { bottom: 7%; }
+.fish-plate b { display: inline-grid; align-items: center; justify-content: center; flex: none; min-width: 20px; min-height: 20px; padding: 1px 4px; border: 1px solid #7193a3; border-radius: 5px; color: #cef1ee; background: #152e3b; font-size: .71rem; font-variant-numeric: tabular-nums; }
+button.fish-plate:hover, .fish-plate.is-selected { border-color: #80edda; background: linear-gradient(135deg, #1f5a60, #1c414e); }
+.fish-plate.is-selected { box-shadow: inset 3px 0 0 #82eddb, 0 0 0 1px #82eddb; }
+.fish-plate.is-selected b { background: #b3f0e2; color: #113f3d; border-color: #b3f0e2; }
+button.fish-plate:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+.fish-out { position: absolute; left: 89%; top: 67%; transform: translateX(-50%); color: #cde9ec; font-size: .73rem; font-weight: 650; letter-spacing: .035em; }
+.fish-figure figcaption { padding: 12px 15px; border-top: 1px solid var(--border); }
+.fish-figure figcaption > span { display: flex; align-items: center; gap: 6px; color: var(--teal); font-size: .75rem; font-weight: 700; }
+.fish-figure figcaption strong { display: block; margin-top: 3px; overflow-wrap: anywhere; white-space: pre-line; font-size: .92rem; line-height: 1.4; }
+.fish-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.fish-list-head h3 { font-size: .98rem; }
+.reportsec .fish-figure { margin-top: 10px; margin-bottom: 10px; }
+@container (max-width: 610px) {
+  .fish-projection { width: min(100%, 370px); aspect-ratio: 320 / 360; }
+  .fish-wide { display: none; } .fish-tall { display: block; }
+  .fish-plate { width: 32.5%; top: var(--fish-y); bottom: auto; transform: translateY(-50%); min-height: 44px; padding: 5px; font-size: .74rem; }
+  .fish-upper { left: auto; right: 1.5%; } .fish-lower { left: 1.5%; }
+  .fish-plate b { min-width: 18px; min-height: 19px; padding: 0 2px; }
+  .fish-out { left: 65%; top: 86%; transform: none; }
+}
+@media print {
+  @page plan5w2h { size: A4 landscape; margin: 12mm; }
+  #print > .plan-print { page: plan5w2h; }
+  #print .plan-print header { margin-bottom: 3mm; }
+  #print .plan-sheet, #print .fish-figure { container-type: normal; }
+  #print .plan-sheet { border: 0; overflow: visible; break-inside: auto; }
+  #print .plan-scroll { overflow: visible; border-radius: 0; }
+  #print .plan-table { width: 100%; min-width: 0; border-collapse: collapse; table-layout: fixed; font: 8pt/1.25 Arial, sans-serif; }
+  #print .plan-print .plan-table { font-size: 9pt; }
+  #print .plan-sheet-head { padding: 2mm 0; break-after: avoid; }
+  #print .plan-table thead { display: table-header-group; }
+  #print .plan-table :is(th, td) { position: static; padding: 1.5mm; border: .2mm solid #939da6; box-shadow: none; }
+  #print .plan-table th { font-size: inherit; color: #152d3d; }
+  #print .plan-table thead th { background: #e5ebef; print-color-adjust: exact; }
+  #print .plan-table thead small, #print .plan-status { font-size: 7pt; background: transparent; }
+  #print .plan-status { padding: 0; }
+  #print .plan-table tr { break-inside: avoid; }
+  #print .plan-edit, #print .plan-scroll-help { display: none; }
+  #print .research:has(.plan-sheet) { padding: 2mm 0; border: 0; break-inside: auto; }
+  #print .fish-figure { break-inside: avoid; }
+  #print .fish-board { background: #f2f5f6; print-color-adjust: exact; }
+  #print .fish-board::before, #print .fish-cast, #print .fish-tall { display: none; }
+  #print .fish-projection { width: 100%; max-width: 100%; aspect-ratio: 860 / 278; background: transparent; }
+  #print .fish-wide { display: block; background: transparent; }
+  #print .fish-plate { min-height: 0; border-color: #9dabb4; color: #152c3b; background: #fff; box-shadow: none; font-size: 8pt; }
+  #print .fish-plate b { color: #183b4a; background: #edf2f5; }
+  #print .fish-out { color: #284657; background: transparent; }
+  #print .fish-figure figcaption { padding: 2mm; }
+}

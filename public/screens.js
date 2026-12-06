@@ -14,29 +14,56 @@ function projectPage(p){
 function toolPage(p,t){
  if(!t)return empty('Selecione uma ferramenta do projeto.');
  const ds=TOOL[t.type],{parent,result}=origin(p,t),children=p.tools.filter(x=>x.parent===t.id);
- return heading(t.title,'D'+(t.stage+1)+' · '+p.title,btn('Voltar à etapa','backStage','folder','',t.stage)+btn('Junção','join','link'))+
+ return heading(t.title,'D'+(t.stage+1)+' · '+p.title,btn('Voltar à etapa','backStage','folder','',t.stage)+btn('Junção','join','link')+(t.type==='plan'?btn('Imprimir 5W2H / PDF','print','report','primary'):''))+
  `${parent?`<div class="linked"><b>Entrada de ${esc(parent.title)}</b><p>${esc(result?.label||'Saída de origem indisponível')}${result?.status?' · '+esc(result.status):''}</p></div>`:''}`+
- `<div class="splitGrid"><div class="card pad stack"><div class="row">${tile(ds.icon,ds.color)}<div><small>${ds.tag}</small><h2>${ds.name}</h2></div></div><p class="sub">${ds.desc}</p>${toolExample(t.type)}${toolBody(t,p)}</div><aside class="card pad stack"><h2>Ferramentas auxiliares</h2>${tree(p,children)}${btn('Criar junção','join','link')}<div class="hr"></div><p class="hint">A junção usa uma saída específica como entrada da próxima ferramenta. O vínculo acompanha a investigação entre disciplinas.</p>${parent?btn('Abrir ferramenta principal','tool',TOOL[parent.type].icon,'',parent.id)+btn('Desfazer junção','unlink','link'):''}</aside></div>`;
-}
-function fishDiagram(t){
- return `<div class="fishview"><svg role="img" aria-label="Diagrama Ishikawa com a quantidade de hipóteses por família" viewBox="0 0 580 168"><path d="M15 83h487" stroke="#367ace" stroke-width="3"/><path d="m495 72 22 11-22 11z" fill="#367ace"/>${FAMILIES.map((f,i)=>{const j=i%3,x=90+j*140,top=i<3,y=top?37:130;return `<path d="M${x} 83l-30 ${top?-42:42}" fill="none" stroke="#6e9fda" stroke-width="2"/><circle cx="${x}" cy="83" r="3" fill="#286fc2"/><text x="${x-22}" y="${top?24:148}" text-anchor="middle">${esc(f)} (${t.rows.filter(r=>r.family===f).length})</text>`}).join('')}<text x="538" y="87" text-anchor="middle">Efeito</text></svg></div>`;
+ `<div class="${['fish','plan'].includes(t.type)?'tool-workspace-wide':'splitGrid'}"><div class="card pad stack"><div class="row">${tile(ds.icon,ds.color)}<div><small>${ds.tag}</small><h2>${ds.name}</h2></div></div><p class="sub">${ds.desc}</p>${toolExample(t.type)}${toolBody(t,p)}</div><aside class="card pad stack"><h2>Ferramentas auxiliares</h2>${tree(p,children)}${btn('Criar junção','join','link')}<div class="hr"></div><p class="hint">A junção usa uma saída específica como entrada da próxima ferramenta. O vínculo acompanha a investigação entre disciplinas.</p>${parent?btn('Abrir ferramenta principal','tool',TOOL[parent.type].icon,'',parent.id)+btn('Desfazer junção','unlink','link'):''}</aside></div>`;
 }
 function toolBody(t,p){
  if(t.type==='why')return `<form data-form="why" class="stack">${select('Trilha de investigação','track',TRACKS,t.track)}${t.answers.map((a,i)=>`<div class="whyline"><b>${i+1}</b><div>${i>0&&t.answers[i-1]?`<p class="hint">Resposta anterior · ${esc(t.answers[i-1])}</p>`:''}${areaField('Por quê '+(i+1)+'?','a'+i,a)}</div></div>`).join('')}${areaField('Conclusão da cadeia','conclusion',t.conclusion)}${areaField('Teste realizado e evidência','test',t.test)}${select('Resultado da verificação','verdict',['Em análise','Verificada','Refutada'],t.verdict)}<div class="formend"><button class="btn primary">Salvar análise</button>${t.verdict==='Verificada'?btn('Levar conclusão à D4','applyCause','report'):''}</div></form>`;
- const fish=t.type==='fish',plan=t.type==='plan',compare=t.type==='isnot';
- const label=fish?'Hipótese':plan?'Ação':compare?'Comparação':'Verificação';
- const family=fish&&selectedFamily.tool===t.id?selectedFamily.name:'';const displayed=family?t.rows.filter(r=>r.family===family):t.rows;let rows=displayed.map((r,i)=>`<div class="datarow"><div class="grow breakword"><small>${esc(fish?r.family:plan?r.status:compare?r.dimension:r.status)}</small><b class="tname">${esc(fish||t.type==='check'?r.label:plan?r.vals[0]:r.yes+' / '+r.no)}</b>${plan?`<small>${esc(r.vals[4]||'Sem responsável')} · ${esc(dateText(r.vals[3]))}</small>`:''}${compare?`<small>${esc(r.diff)}</small>`:''}</div>${btn('Editar','editrow','edit','',r.id)}</div>`).join('');
- return `${fish?fishDiagram(t)+`<div class="tagbar">${['',...FAMILIES].map(f=>btn(f||'Todas as famílias','fishFamily','','chipbtn'+(f===family?' on':''),f)).join('')}</div>`:''}${fish?`<p class="hint"><b>Efeito investigado</b> · ${esc(origin(p,t).result?.label||p.problem)}</p>`:''}<div>${rows||empty(family?'Nenhuma hipótese registrada nesta família.':'Adicione a primeira entrada para começar.')}</div><div>${btn('Adicionar '+label.toLowerCase(),'editrow','plus','primary')}</div>`;
+
+  if (t.type === 'plan') return planMatrix(t.rows, t.title, true) + `<div>${btn('Adicionar ação','editrow','plus','primary')}</div>`;
+  const fish = t.type === 'fish';
+  const compare = t.type === 'isnot';
+  const label = fish ? 'hipótese' : compare ? 'comparação' : 'verificação';
+  const family = fish && selectedFamily.tool === t.id ? selectedFamily.name : '';
+  const displayed = family ? t.rows.filter(r => r.family === family) : t.rows;
+  const rows = displayed.map(r => `<div class="datarow"><div class="grow breakword"><small>${esc(fish ? r.family : compare ? r.dimension : r.status)}</small><b class="tname">${esc(compare ? r.yes+' / '+r.no : r.label)}</b>${compare ? `<small>${esc(r.diff)}</small>` : ''}</div>${btn('Editar','editrow','edit','',r.id)}</div>`).join('');
+  const filters = fish ? fishDiagram(t, p, true) +
+    `<div class="fish-list-head"><h3>${esc(family ? 'Hipóteses de '+family : 'Hipóteses da equipe')} (${displayed.length})</h3>
+    <button type="button" class="btn chipbtn${family ? '' : ' on'}" data-a="fishFamily" data-v="" aria-pressed="${!family}">Todas as famílias</button></div>` : '';
+  return `${filters}<div>${rows || empty(family ? 'Nenhuma hipótese registrada nesta família.' : 'Adicione a primeira entrada para começar.')}</div><div>${btn('Adicionar '+label,'editrow','plus','primary')}</div>`;
 }
 function caseCard(c){return `<article class="research"><div class="row between wrap"><b>Caso ${esc(String(c.id).padStart(3,'0'))}</b>${tag('Dossiê · p. '+c.page,'neutral')}</div><small>${esc(c.segment)}</small><p><b>${esc(c.problem)}</b></p><p><b>Hipótese de referência.</b> ${esc(c.cause)}</p><p><b>Ação do caso.</b> ${esc(c.action)}</p></article>`}
-function toolReport(t,p){
- const org=origin(p,t);let details='';
- if(t.type==='why'){details=`<p>Trilha: ${esc(t.track)}</p>`+t.answers.map((v,i)=>v?`<p>${i+1}. ${esc(v)}</p>`:'').join('')+`<p>Conclusão: ${esc(t.conclusion||'Pendente')} · ${esc(t.verdict)}</p><p>Evidência: ${esc(t.test||'Pendente')}</p>`}
- else details=t.rows.map(r=>t.type==='plan'?`<dl>${PLAN_KEYS.map((k,i)=>`<dt>${k}</dt><dd>${esc(r.vals[i]||'Sem registro')}</dd>`).join('')}</dl><p>Situação: ${esc(r.status)}</p>`:t.type==='fish'?`<p><b>${esc(r.family)}</b> · ${esc(r.label)}</p>`:t.type==='isnot'?`<p><b>${esc(r.dimension)}</b> · É: ${esc(r.yes)} · Não é: ${esc(r.no)} · Diferença: ${esc(r.diff)}</p>`:`<p><b>${esc(r.label)}</b> · ${esc(r.status)} · ${esc(r.evidence)}</p>`).join('');
- return `<div class="research"><h4>${esc(t.title)} · ${esc(TOOL[t.type].name)}</h4>${org.parent?`<p>Entrada de ${esc(org.parent.title)}: ${esc(org.result?.label)}</p>`:''}${details||'<p>Sem registros.</p>'}</div>`;
+function toolReport(t, p) {
+  const org = origin(p, t);
+  const title = t.title === TOOL[t.type].name ? t.title : `${t.title} · ${TOOL[t.type].name}`;
+  let details;
+  if (t.type === 'plan') {
+    details = planMatrix(t.rows, t.title);
+  } else if (t.type === 'why') {
+    details = `<p>Trilha: ${esc(t.track)}</p>` + t.answers.map((v,i) => v ? `<p>${i+1}. ${esc(v)}</p>` : '').join('') +
+      `<p>Conclusão: ${esc(t.conclusion || 'Pendente')} · ${esc(t.verdict)}</p><p>Evidência: ${esc(t.test || 'Pendente')}</p>`;
+  } else {
+    const rows = t.rows.map(r => t.type === 'fish' ? `<p><b>${esc(r.family)}</b> · ${esc(r.label)}</p>` :
+      t.type === 'isnot' ? `<p><b>${esc(r.dimension)}</b> · É: ${esc(r.yes)} · Não é: ${esc(r.no)} · Diferença: ${esc(r.diff)}</p>` :
+        `<p><b>${esc(r.label)}</b> · ${esc(r.status)} · ${esc(r.evidence)}</p>`).join('');
+    details = (t.type === 'fish' ? fishDiagram(t, p) : '') + (rows || '<p>Sem registros.</p>');
+  }
+  return `<div class="research"><h4>${esc(title)}</h4>${org.parent ? `<p>Entrada de ${esc(org.parent.title)}: ${esc(org.result?.label)}</p>` : ''}${details}</div>`;
 }
 function reportHTML(p){return `<header><div class="row">${companyBadge(tenant)}<b>${esc(tenant.name)} · ${esc(tenant.code)}</b></div><small>8 IN DO · 8D em ação · ${esc(p.code)}</small><h1>${esc(p.title)}</h1>${henryReportNotice(p)}<p>${esc(p.area)} · ${esc(p.leader)} · Prioridade ${esc(p.priority)} · Prazo ${esc(dateText(p.due,true))}</p><p>${done(p)} de 8 disciplinas concluídas${p.demo?' · Caso de demonstração':''}</p></header><section class="reportsec"><h2>Problema inicial</h2><p class="preserve">${esc(p.problem)}</p><h3>Equipe</h3><p>${p.members.map(m=>esc(m.name)+' ('+esc(m.role)+')').concat(p.ford?['Henry 8D (consultor virtual)']:[]).join(', ')}</p>${p.d0?`<h3>D0 · Resposta de emergência</h3><p>${esc(p.d0)}</p>`:''}</section>${p.steps.map((d,i)=>`<section class="reportsec"><h2>D${i+1} · ${STAGES[i].name}</h2><small>${d.done?'Concluída em '+dateText(d.review,true):'Em elaboração'}</small><dl>${STAGES[i].fields.map((l,j)=>`<dt>${l}</dt><dd>${esc(d.values[j]||'Pendente')}</dd>`).join('')}</dl>${i===5&&p.rates?rateChart(p.rates):''}${p.tools.filter(t=>t.stage===i).map(t=>toolReport(t,p)).join('')}${d.files.length?`<p><b>Evidências anexadas</b> · ${d.files.map(f=>esc(f.name)).join(', ')}</p>`:''}${p.chats.filter(c=>c.stage===i).map(c=>`<div class="research"><b>Consulta a Henry 8D</b><p>${esc(c.q)}</p><p>${esc(c.text)}</p>${c.refs?.length?`<p>Casos de referência: ${c.refs.map(x=>esc(x)).join(', ')}</p>`:''}</div>`).join('')}</section>`).join('')}`}
 function reportPage(p){return heading('Relatório 8D','Consulte as disciplinas, as evidências e a relação entre as ferramentas.',btn('Backup do projeto','backup','download')+btn('Imprimir / PDF','print','report','primary'))+projectPick()+`<article class="card pad">${reportHTML(p)}</article>`}
+
+function prepareReportPrint() {
+  const target = $('#print');
+  const p = selected();
+  if (!tenant || !p || document.body.classList.contains('portal')) {
+    target.replaceChildren();
+    return;
+  }
+  const tool = screen === 'tool' ? getTool(p) : null;
+  target.innerHTML = tool?.type === 'plan' ? planPrintReport(p, tool) : reportHTML(p);
+}
 
 const rateKeys=['Falhas antes','Unidades antes','Falhas depois','Unidades depois'];
 function rateForm(r){return '<div class="fordcard stack"><div><h3>Taxa de não conformidade</h3><p class="hint">Opcional. Use a mesma unidade nas duas amostras para comparar a eficácia no painel e no relatório.</p></div><div class="half">'+rateKeys.map((k,i)=>input(k,'rate'+i,r?.[i]??'','number')).join('')+'</div></div>'}

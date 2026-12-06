@@ -61,11 +61,14 @@ async function clickAction(a,v){
  if(a==='join'){joinForm(p);return}if(a==='unlink'){const t=getTool(p);modal('Desfazer junção',`<div class="stack"><p>A entrada de ${esc(t.title)} será desvinculada. Os registros das duas ferramentas serão preservados.</p><div class="formend">${btn('Cancelar','close')}${btn('Desfazer junção','unlinkYes','link','primary')}</div></div>`);return}
  if(a==='unlinkYes'){await commit(p,z=>{const t=getTool(z);t.parent=null;t.source=''});close();render();toast('Junção desfeita.');return}
  if(a==='applyCause'){const t=getTool(p);if(t.verdict!=='Verificada'||!t.test||!t.conclusion)throw Error('Verifique a conclusão e registre a evidência antes de levá-la à D4.');await commit(p,z=>{const d=z.steps[3],key=TRACKS.indexOf(t.track);const add=(i,text)=>{const prev=d.values[i]||'';if(!prev.includes(text))d.values[i]=[prev,text].filter(Boolean).join('\n')};if(d.done)reopening(z,3);add(key,t.conclusion);add(3,t.title+' · '+t.test)});stage=3;nav('project');toast('Conclusão e evidência acrescentadas ao relatório da D4.');return}
- if(a==='fishFamily'){selectedFamily={tool:toolId,name:v};render();return}if(a==='editrow'){rowForm(getTool(p),v);return}
+ if(a==='fishFamily'){
+  selectedFamily={tool:toolId,name:v};render();
+  [...document.querySelectorAll('button[data-a="fishFamily"]')].find(button=>button.dataset.v===v)?.focus({preventScroll:true});return
+ }if(a==='editrow'){rowForm(getTool(p),v);return}
  if(a==='evidence'){await addEvidence(p,stage);return}
  if(a==='file'){const f=p.steps.flatMap(s=>s.files).find(f=>f.id===v);if(f)download(f.name,new Blob([Uint8Array.from(atob(f.data),c=>c.charCodeAt(0))],{type:'application/octet-stream'}));return}
  if(a==='backup'){download(p.code+'-8-IN-DO.json',new Blob([JSON.stringify({format:'8indo-project',version:1,project:p})],{type:'application/json'}));return}
- if(a==='print'){$('#print').innerHTML=reportHTML(p);window.print();return}
+ if(a==='print'){window.print();return}
 }
 async function perform(fn){if(busy)return;busy=true;try{await fn()}catch(e){if(/Outro painel/.test(e.message)){records=await loadProjects();render()}failure(e.message||'Não foi possível concluir esta operação.')}finally{busy=false}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;e.preventDefault();perform(()=>clickAction(b.dataset.a,b.dataset.v||''))});
@@ -75,4 +78,6 @@ document.addEventListener('change',e=>{const b=e.target;if(b.closest('form[data-
  if(b.id==='mode'||b.id==='theme'||b.id==='projectPick'){const value=b.value;perform(async()=>{await flushDraft();if(b.id==='mode'){mode=value;pref('mode',mode);activeId=pref('active.'+mode)||'';if(['project','tool'].includes(screen))screen='projects'}if(b.id==='theme'){theme=value;pref('theme',value);document.documentElement.dataset.theme=value}if(b.id==='projectPick'){setActive(list().find(x=>x.id===value))}if(selected()&&b.id!=='theme')stage=current(selected());render()});return}
  if(b.id==='statusFilter'){statusFilter=b.value;$('#projectResults').innerHTML=filteredTable()}
 });
+window.addEventListener('beforeprint',prepareReportPrint);
+window.addEventListener('afterprint',()=>$('#print').replaceChildren());
 window.addEventListener('beforeunload',e=>{if($('#view form[data-dirty="1"]')){e.preventDefault();e.returnValue=''}});
