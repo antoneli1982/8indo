@@ -1,0 +1,24 @@
+name: Validar IA local do Henry
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'public/henry-worker.js'
+      - 'public/henry-model.js'
+      - 'tests/henry-model-browser.test.cjs'
+      - '.github/workflows/henry-local.yml'
+permissions:
+  contents: read
+jobs:
+  modelo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - name: Executar inferência local no Chrome com a rede desligada após o download
+        env:
+          NODE_PATH: ${{ runner.temp }}/henry-qa/node_modules
+        run: |
+          npm install --prefix "$RUNNER_TEMP/henry-qa" --no-audit --no-fund --ignore-scripts playwright-core@1.55.0
+          node --test tests/henry-model-browser.test.cjs
