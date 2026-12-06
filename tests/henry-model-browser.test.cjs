@@ -22,7 +22,7 @@ test('o modelo local real gera texto em português após desligar a rede', {time
    constructor(...args){super(...args);this.addEventListener('message',event=>{if(event.data.error)console.error('Modelo local: '+event.data.error)})}
   };
  });
- await page.goto('http://127.0.0.1:'+server.address().port());
+ await page.goto('http://127.0.0.1:'+server.address().port+'/');
  const loaded=await page.evaluate(async()=>{await loadHenryModel();return {state:henryModel.state,message:henryModel.message}});
  assert.equal(loaded.state,'ready',[loaded.message,...failures].join('\n'));
  await context.setOffline(true);
