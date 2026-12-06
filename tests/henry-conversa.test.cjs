@@ -8,7 +8,7 @@ const root = path.join(__dirname, '..', 'public');
 const files = ['casos','model','advisor','criterios8d','henry','henry-search','henry-model'];
 const env = vm.createContext({ window: {} });
 for (const file of files) vm.runInContext(fs.readFileSync(path.join(root,file+'.js'),'utf8'), env, {filename:file+'.js'});
-const {groundHenry,makeSamples,henryMessages} = env;
+const {groundHenry,makeSamples,henryMessages,henrySupportedDraft} = env;
 function talk(questions, project=null){
  const turns=[];
  for(const q of questions)turns.push({q,...groundHenry(q,turns,project,3)});
@@ -42,4 +42,28 @@ test('recuperação só atribui casos existentes e mantém o termo externo delim
  const unknown=talk(['O que é quasarzuna?'])[0];assert.equal(unknown.refs.length,0);assert.equal(unknown.publicTerm,'');
  const jidoka=talk(['O que é jidoka no lote PRIVADO-884?'])[0];assert.equal(jidoka.publicTerm,'Jidoka');
  const messages=henryMessages('O que é jidoka?',[],null,0,jidoka,'');assert.doesNotMatch(messages.at(-1).content,/"casos":\[\{/);
+});
+
+test('corrige apenas o numerador e distingue ocorrências de unidades afetadas',()=>{
+ const rows=talk(['Recebemos 8 caixas rasgadas em 200','Na verdade eram só 4','E em PPM?']);
+ assert.match(rows[1].text,/Mantendo o total/);assert.match(rows[2].text,/20\.000 PPM/);
+ const events=talk(['12 divergências em 240 caixas','E em PPM?','Foram 6 caixas distintas']);
+ assert.match(events[0].text,/5 ocorrências por 100/);assert.match(events[1].text,/quantas unidades distintas/);
+ assert.match(events[2].text,/25\.000 PPM/);
+});
+test('investiga explicações sobre o operador e aplica 5W2H à contenção',()=>{
+ const why=talk(['Pode revisar a causa: o operador esqueceu de conferir a etiqueta'])[0];
+ assert.match(why.text,/sequência real/);assert.equal(why.refs.length,0);
+ const plan=talk(['Como usar 5W2H em D3?'])[0];assert.match(plan.text,/retirada/);
+ assert.match(talk(['Como faço uma análise de causa?'])[0].text,/D4/);
+ const deep=talk(['Recebemos 8 caixas rasgadas em 200','No embarque, na doca 4','Faça uma análise profunda']).at(-1);
+ assert.match(deep.text,/doca 4/);assert.match(deep.text,/embalagem no recebimento/);
+});
+
+test('o texto gerado precisa acompanhar a pergunta e os dados consultados',()=>{
+ const q='Como usar o 5W2H em D3?',ground=talk([q])[0];
+ const unrelated={text:'O que você faz com a cor da manhã é como se você estivesse com a cor da tarde.'};
+ assert.equal(henrySupportedDraft(unrelated,q,[],ground),false);
+ assert.equal(henrySupportedDraft({text:ground.text},q,[],ground),true);
+ assert.equal(henrySupportedDraft({text:ground.text+' O bloqueio custa 18500 reais.'},q,[],ground),false);
 });

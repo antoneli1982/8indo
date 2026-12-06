@@ -93,8 +93,36 @@ function projectEvidence(p,i){
  return {titulo:p.title,problema:p.problem,etapa:'D'+(i+1),disciplinas:p.steps.map((d,j)=>({etapa:'D'+(j+1),concluida:d.done,registros:STAGES[j].fields.flatMap((label,k)=>d.values[k]?[label+' = '+String(d.values[k]).slice(0,220)]:[])})),
   ferramentas:p.tools.slice(0,14).map(t=>({nome:t.title,etapa:t.stage+1,saidas:outputs(t).slice(0,4).map(o=>String(o.label).slice(0,140)),verificacao:t.type==='why'?t.verdict:undefined}))};
 }
-function henryDeepReview(p){
+function investigationNotes(turns){
+ return turns.filter(t=>{
+  const q=norm(t.q).trim();
+  if(t.q.includes('?')||/^(o que|qual |quais |como |explique|me |busque|pesquis|calcule|resum|analise |revise|e em ppm)/.test(q))return false;
+  return henryCounts(q)||/receb|observ|encontr|detect|identific|ocorreu|segreg|bloque|retiv|suspeit|comparamos|na verdade|no embarque|na doca|no posto|no turno|requisito|etiqueta (trocada|errada)|caixa rasgada/.test(q);
+ }).slice(-5);
+}
+function caseTestPlan(description){
+ const n=norm(description);
+ if(/etiqueta|rotulo|impressao|lote trocado/.test(n))return 'Na etiquetagem, cruze ordem ativa, fila de impressão e leitura da caixa no mesmo horário. Isso ajuda a distinguir impressão incorreta, aplicação de uma etiqueta já trocada e falha na conferência.';
+ if(/atras|entrega fora|prazo de entrega/.test(n))return 'Compare o horário prometido com os registros de liberação, separação, carregamento e entrega de um pedido atrasado e um pontual. Localize a primeira diferença e verifique se o alerta de prazo a detectou.';
+ if(/avaria|rasgad|trincad|amassad|quebrad/.test(n))return 'Compare a condição da embalagem no recebimento, no manuseio e na expedição. Use o mesmo lote para localizar o primeiro ponto em que o dano aparece e compare com unidades conformes.';
+ if(/torque|aperto/.test(n))return 'Confronte o programa de aperto, o lote do conjunto e o registro de torque de uma unidade afetada e de uma conforme. Verifique também como a medição foi feita e o que o controle registrou.';
+ return '';
+}
+function practicalMethod(q){
+ if(/(?:operador|pessoa|conferente|funcionario).{0,30}(?:esqueceu|se distraiu|nao viu|nao percebeu|nao conferiu)|(?:esquecimento|falha humana)/.test(q)){
+  return '“Esqueceu de conferir” descreve a ação observada. Em D4, reconstrua a sequência real: o que o posto mostrava, qual conferência era possível e o que permitiu a liberação? Compare uma execução conforme com a ocorrência. Se a hipótese for uma ordem anterior disponível no posto, confira o registro da ordem e o horário. Investigue em separado o controle que deveria detectar a divergência.';
+ }
+ if(/como .*analis[ea].*(?:de |das? )?causas?|como (?:acho|encontro|investigo|descubro|provo|verifico|chego na|chego a) (?:a |na )?causa|analise de causas?\??$/.test(q)){
+  return 'Em D4, escolha uma ocorrência rastreável e uma unidade conforme do mesmo processo. Identifique a primeira condição em que os resultados divergem. Use o Ishikawa para levantar explicações e os 5 Porquês para aprofundar a que tem evidência. Defina o resultado esperado se a hipótese for verdadeira e o que a derrubaria. Investigue também qual controle poderia detectar o defeito e por que ele passou.';
+ }
+ if(/5\s*w\s*2\s*h|plano de acao/.test(q)&&/\bd\s*3\b|contencao/.test(q)){
+  return 'Em D3, use o 5W2H para organizar a contenção. Exemplo: bloquear o saldo do lote suspeito (o quê), para impedir novo envio (por quê), no posto e na expedição (onde), antes do próximo embarque (quando). Defina o responsável (quem), confira lote a lote e registre a liberação (como). Levante as horas de triagem e o custo do bloqueio (quanto). Confira se há unidades em trânsito ou no cliente e combine o critério de retirada.';
+ }
+ return '';
+}
+function henryDeepReview(p,turns=[]){
  const v=i=>p.steps[i].values,lines=['Desvio de '+p.code+' · '+p.title,p.problem];
+ const notes=investigationNotes(turns);if(notes.length)lines.push('\nRelatos feitos nesta conversa',...notes.map(t=>'• '+t.q));
  const count=v(1)[3],contain=v(2)[1],root=v(3)[0],test=v(3)[3],escape=v(3)[1];
  lines.push('\nAlcance e proteção',count?'Extensão registrada: '+count:'A extensão do defeito está em aberto em D2.',contain?'Contenção registrada: '+contain:'A equipe ainda precisa descrever como protegeu o material suspeito.');
  if(!v(2)[0])lines.push('Prioridade de D3: delimitar o último lote conforme e o destino dos lotes seguintes.');
@@ -109,6 +137,7 @@ function henryDeepReview(p){
  if(Array.isArray(p.rates)&&p.rates.length===4&&p.rates[1]>0&&p.rates[3]>0){
   lines.push('Antes: '+henryRate(p.rates.slice(0,2))+' Depois: '+henryRate(p.rates.slice(2))+' Compare turnos, mix e período antes de atribuir a mudança à ação.');
  }else lines.push(v(5)[1]?'Indicador registrado: '+v(5)[1]:'Falta uma comparação antes e depois em D6.');
+ const check=caseTestPlan(p.problem+' '+notes.map(t=>t.q).join(' '));if(check)lines.push(check);
  const next=!contain?2:!count?1:!root||!test||!escape?3:!v(4)[2]?4:!v(5)[2]?5:!v(6)[0]?6:7;
  lines.push('\nPróxima verificação · D'+(next+1),reportChecks[next][0]+' '+STAGES[next].tips[1]);
  return lines.join('\n');
@@ -137,7 +166,34 @@ function groundHenry(q,turns,p,i,invitation=''){
  function finish(text,exact=false){result.text=text;result.exact=exact;return result}
  if(/^(oi|ola|bom dia|boa tarde|boa noite|tudo bem|obrigad[oa])(?:[ ,!?.]+henry(?: 8d)?)?[!.? ]*$/.test(n))return finish(/^obrigad/.test(n)?'Por nada. Quando tiver o próximo dado da investigação, pode trazê-lo aqui.':'Olá! '+(p?'Estou com '+p.code+' em contexto. Que ponto da investigação vamos discutir?':'Pode me contar o que aconteceu no processo ou fazer uma pergunta sobre 8D.'),true);
  if(/^\d+[.,]?\d*$/.test(n)&&!invitation)return finish('Esse número representa a quantidade afetada ou o total avaliado? Se você informar os dois, eu calculo a taxa e verifico como registrá-la no relatório.',true);
- const ownPair=henryCounts(q);
+ const eventCount=n.match(/(?:^|[^\d.,])(\d+)\s+(?:divergencias?|falhas?|defeitos?|ocorrencias?)\s+(?:em|entre)\s+(\d+)\s+(pecas?|caixas?|unidades?|itens?)\b/);
+ if(eventCount){
+  const events=Number(eventCount[1]),total=Number(eventCount[2]);
+  result.eventCount=[events,total];
+  if(!total)return finish('A quantidade avaliada precisa ser maior que zero. Quantas unidades foram inspecionadas?',true);
+  const rate=(100*events/total).toLocaleString('pt-BR',{maximumFractionDigits:3});
+  return finish(events+' ocorrência(s) em '+total+' '+eventCount[3]+' equivalem a '+rate+' ocorrências por 100 unidades avaliadas. Uma unidade pode ter mais de uma ocorrência. Quantas unidades distintas tiveram pelo menos um defeito?',true);
+ }
+ const lastEvents=cx.last?.eventCount;
+ if(lastEvents&&lastEvents[1]>0){
+  const distinct=n.match(/^(?:foram |sao |eram )?(\d+)\s+(?:caixas?|pecas?|unidades?|itens?)\s+(?:distint[ao]s?|diferentes?|afetad[ao]s?)[. !]*$/);
+  if(distinct){result.metric=[Number(distinct[1]),lastEvents[1]];return finish(henryRate(result.metric),true)}
+  if(cx.follow&&/ppm|percentual|porcentagem|taxa/.test(n)){
+   result.eventCount=lastEvents;
+   return finish('A contagem anterior mede ocorrências. Para calcular PPM de unidades afetadas, preciso de quantas unidades distintas tiveram algum defeito entre as '+lastEvents[1]+' avaliadas. Quantas foram?',true);
+  }
+ }
+ let ownPair=henryCounts(q);
+ if(!ownPair&&cx.follow&&/^(na verdade|corrigindo|correcao|eu quis dizer)/.test(n)){
+  const correction=n.match(/^(?:na verdade|corrigindo|correcao|eu quis dizer)[,: ]+(?:(?:foram|sao|eram|so|apenas|o total (?:era|e))\s+)*(\d+)(?:\s+(?:caixas?|pecas?|unidades?|avaliadas?|afetadas?|rasgadas?|trocadas?|ao todo|no total|com defeito|estavam)){0,4}[.! ]*$/);
+  const before=cx.last?.metric||henryCounts(cx.last?.q)||henryCounts(cx.last?.topic);
+  if(correction&&before){
+   const changeTotal=/no total|ao todo|o total|avaliad/.test(n);
+   ownPair=changeTotal?[before[0],Number(correction[1])]:[Number(correction[1]),before[1]];
+   result.metric=ownPair;
+   return finish((changeTotal?'Mantendo a quantidade afetada anterior: ':'Mantendo o total avaliado anterior: ')+henryRate(ownPair),true);
+  }
+ }
  const progressUnits=/\b(?:etapas|disciplinas|acoes|tarefas|projetos|dias|horas)\b/.test(n)&&!/(defeito|pecas|unidades|caixas)/.test(n);
  if(ownPair&&progressUnits&&ownPair[1]>0&&ownPair[0]<=ownPair[1]){
   return finish(ownPair[0]+' de '+ownPair[1]+' representam '+(100*ownPair[0]/ownPair[1]).toLocaleString('pt-BR',{maximumFractionDigits:2})+'% do total informado.',true);
@@ -155,17 +211,18 @@ function groundHenry(q,turns,p,i,invitation=''){
  if(!pair&&wantsRate&&turns.length&&(cx.follow||/^(em )?ppm\??$/.test(n))){
   for(const old of turns.slice(-5).reverse()){
    if(/etapas|disciplinas|tarefas|dias|horas/.test(norm(old.q)))break;
-   pair=henryCounts(old.q)||henryCounts(old.topic||'');if(pair)break;
+   pair=old.metric||henryCounts(old.q)||henryCounts(old.topic||'');if(pair)break;
    if(!/ppm|taxa|percentual|porcentagem|desse total/.test(norm(old.q)))break;
   }
  }
  if(pair&&(wantsRate||!asksCase&&!/prazo|dias|turnos de trabalho/.test(n))){
+  result.metric=pair;
   const rate=henryRate(pair);
   return finish(rate+(pair[1]>0&&pair[0]<=pair[1]&&!wantsRate?' Em D2, vincule essa contagem ao lote e período observados. Qual era o requisito que essas unidades deixaram de atender?':''),true);
  }
  if(!pair&&p&&wantsRate&&Array.isArray(p.rates)&&p.rates.length===4)return finish('Antes: '+henryRate(p.rates.slice(0,2))+'\nDepois: '+henryRate(p.rates.slice(2))+'\nCompare também período, mix e condições de medição.',true);
  const audit=/\b(revise|revisar|revise o|audite|avalie|analise|revisao)\b.*(relatorio|meu 8d|projeto|etapa|\bd[1-8]\b)|o que falta|quais lacunas/.test(n)&&!/^(como|quando|quais sao os criterios)/.test(n);
- if(audit&&p&&/profund|a fundo|detalhad/.test(n))return finish(henryDeepReview(p),true);
+ if(audit&&p&&/profund|a fundo|detalhad/.test(n))return finish(henryDeepReview(p,turns),true);
  if(audit){
   if(!p)return finish('Selecione o projeto no contexto desta conversa para eu revisar os dados salvos. Se ainda não houver projeto, cole a descrição do desvio e diga qual conclusão quer verificar.',true);
   const indices=namedStages(n),stages=indices.length?indices:/relatorio|projeto|meu 8d/.test(n)?STAGES.map((_,j)=>j):[i];
@@ -178,11 +235,13 @@ function groundHenry(q,turns,p,i,invitation=''){
   return finish('Nesta conversa, os últimos pontos foram:\n'+turns.slice(-4).map(t=>'• '+t.q+' → '+t.text.split(/[\n]/)[0].slice(0,210)).join('\n'),true);
  }
  if(/analis[ae].*(profund|complet|detalhad)|analise (a fundo|o caso)|investig(ue|ar) (a fundo|este caso)/.test(n)){
-  if(p)return finish(henryDeepReview(p),true);
-  const facts=turns.slice().reverse().find(t=>henryCounts(t.q)||/(observ|encontr|receb|detect|identificamos|trocad|rasgad|avaria|acontec|ocorreu)/.test(norm(t.q)));
+  if(p)return finish(henryDeepReview(p,turns),true);
+  const notes=investigationNotes(turns),facts=notes.at(-1);
   if(facts){
-   const recorded=henryCounts(facts.q);
-   return finish('O dado que você trouxe foi “'+facts.q+'”. '+(recorded?henryRate(recorded)+' ':'')+'\n\nD2 · Localize o requisito, lote, turno e ponto da detecção. Compare com uma condição conforme do mesmo processo.\nD3 · Identifique o último lote conforme e siga o suspeito no posto, estoque e trânsito.\nD4 · Levante uma hipótese de ocorrência e outra de escape. Defina o que observaria se cada hipótese fosse falsa.\nD5 e D6 · Teste a ação no piloto e depois acompanhe o indicador em produção com a mesma unidade.\n\nEm que ponto a diferença foi detectada pela primeira vez?');
+   const metricTurn=notes.slice().reverse().find(t=>t.metric||henryCounts(t.q));
+   const recorded=metricTurn?.metric||henryCounts(metricTurn?.q);
+   const fieldTest=caseTestPlan(notes.map(t=>t.q).join(' '));
+   return finish('O que você relatou:\n'+notes.map(t=>'• '+t.q).join('\n')+'\n'+(recorded?henryRate(recorded)+' ':'')+(fieldTest?'\n\n'+fieldTest:'')+'\n\nD2 · Localize o requisito, lote, turno e ponto da detecção. Compare com uma condição conforme do mesmo processo.\nD3 · Identifique o último lote conforme e siga o suspeito no posto, estoque e trânsito.\nD4 · Levante uma hipótese de ocorrência e outra de escape. Defina o que observaria se cada hipótese fosse falsa.\nD5 e D6 · Teste a ação no piloto e depois acompanhe o indicador em produção com a mesma unidade.\n\nEm que ponto a diferença foi detectada pela primeira vez?');
   }
   return finish('Para fazer a análise do caso, me conte o objeto, o desvio observado e onde ele foi detectado. Se já existe um 8D, selecione-o no contexto da conversa para eu cruzar D2, contenção, causa e validação.');
  }
@@ -201,6 +260,7 @@ function groundHenry(q,turns,p,i,invitation=''){
  if(publicTopic&&!glossary&&!references.length&&/^(o que|defina|qual|como|para que|me explic)/.test(n)){
   result.found=false;return finish('O termo técnico identificado é '+publicTopic[1]+'. Se a referência pública estiver indisponível, diga qual decisão do seu 8D depende desse conceito para eu ajudar com os dados do processo.');
  }
+ const practical=practicalMethod(n);if(practical)return finish(practical);
  const method=references.find(r=>r.answer)?.answer||glossary?.[2]||methodAnswer(cx.lookup);
  if(method)return finish(method);
  if(/como (comec|inici)|por onde comec|do zero|passo a passo/.test(n))return finish('Comece pela diferença entre o esperado e o observado. Identifique o item, o local, o momento e a quantidade afetada. Se houver material suspeito, defina quem vai contê-lo. Depois reúna operação e qualidade para comparar uma condição com falha e outra conforme. O que aconteceu no seu processo?');

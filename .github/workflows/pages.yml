@@ -33,3 +33,28 @@ jobs:
           path: public
       - id: deploy
         uses: actions/deploy-pages@v4
+      - name: Conferir o Henry no domínio da Uni Smart
+        env:
+          RELEASE_SHA: ${{ github.sha }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFile} from 'node:fs/promises';
+          import {setTimeout as wait} from 'node:timers/promises';
+          const site='https://8indo.unismartsolution.com.br/';
+          const asset='henry-chat.js';
+          const expected=(await readFile('public/'+asset,'utf8')).trim().replaceAll('\r','');
+          for(let attempt=1;attempt<=6;attempt++){
+            try{
+              const get=async path=>{
+                const url=new URL(path,site);url.searchParams.set('release',process.env.RELEASE_SHA+'.'+attempt);
+                const res=await fetch(url,{signal:AbortSignal.timeout(10000)});
+                assert.ok(res.ok,'HTTP '+res.status+' em '+url.pathname);return await res.text();
+              };
+              const [html,code]=await Promise.all([get(''),get(asset)]);
+              assert.ok(html.includes(asset)&&html.includes('henry-search.js'));
+              assert.ok(code.trim().replaceAll('\r','')===expected,'O domínio ainda está servindo a versão anterior do Henry');
+              console.log('Versão publicada confirmada em '+site);break;
+            }catch(error){if(attempt===6)throw error;await wait(4000)}
+          }
+          NODE

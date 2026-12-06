@@ -110,7 +110,7 @@ function drawHenry(t,scroll='keep'){
  if(henryView.invitation)html+=henryBubble(henryView.invitation,'Henry 8D');
  if(t.pending){
   if(t.pending.invitation)html+=henryBubble(t.pending.invitation,'Henry 8D');
-  html+=henryBubble(t.pending.q,t.pending.author,true)+henryBubble(t.pending.partial||'Consultando a base e o contexto…','Henry 8D');
+  html+=henryBubble(t.pending.q,t.pending.author,true)+henryBubble('Consultando a base e o contexto…','Henry 8D');
  }
  if(log.henryMarkup!==html){log.innerHTML=html;log.henryMarkup=html}
  if(scroll==='older')log.scrollTop=oldTop+Math.max(0,log.scrollHeight-oldHeight);
@@ -165,7 +165,7 @@ async function sendHenry(){
  const here=p&&selected()?.id===p.id&&['project','tool','reports'].includes(screen);
  const i=namedStages(cx.n)[0]??(cx.follow&&Number.isInteger(cx.last?.stage)?cx.last.stage:here?stage:p?current(p):0);
  const invitation=henryView.invitation,author=operator.login,id=firebase.database().ref().push().key,at=stamp();
- t.pending={q,author,invitation,partial:''};henryView.invitation='';t.error='';input.value='';input.style.height='auto';t.draft='';drawHenry(t,'bottom');
+ t.pending={q,author,invitation};henryView.invitation='';t.error='';input.value='';input.style.height='auto';t.draft='';drawHenry(t,'bottom');
  try{
   const ground=groundHenry(q,history,p,i,invitation);
   const askedWeb=/na internet|na web|fonte publica|pesquis[aer]* online/.test(norm(q));
@@ -173,15 +173,13 @@ async function sendHenry(){
   const term=explicit?explicit[1].trim():ground.publicTerm;
   if(term&&(askedWeb||!ground.found))ground.web=await henryPublicLookup(term);
   if(ground.web&&!ground.found){ground.text=ground.web.extract;ground.found=true}
-  const generated=ground.exact?null:await generateHenry(henryMessages(q,history,p,i,ground,invitation),partial=>{
-   if(t.pending){t.pending.partial=partial;drawHenry(t)}
-  });
+  const generated=await answerWithHenryModel(q,history,p,i,ground,invitation);
   let answer=generated?.text||ground.text;
   if(ground.web&&askedWeb&&!generated&&!answer.includes(ground.web.extract))answer+='\n\nConsulta pública: '+ground.web.extract;
   if(askedWeb&&!ground.web)answer+=term?'\n\nA consulta pública não retornou uma referência agora.':'\n\nPara pesquisar um conceito público específico, escreva “pesquise na internet: nome do conceito”.';
   const turn={id,at,q,author,topic:ground.topic,text:answer.slice(0,32000),engine:generated?.engine||(ground.web?'Base 8D e consulta pública':'Base técnica 8D')};
   if(p)turn.stage=i;if(invitation)turn.invitation=invitation;
-  turn.refs=ground.refs;if(ground.sourceKeys.length)turn.sourceKeys=ground.sourceKeys;
+  turn.refs=ground.refs;if(ground.metric)turn.metric=ground.metric;if(ground.eventCount)turn.eventCount=ground.eventCount;if(ground.sourceKeys.length)turn.sourceKeys=ground.sourceKeys;
   if(ground.web)turn.web={id:ground.web.id,title:ground.web.title};
   t.outbox.set(id,{turn,state:'new'});t.pending=null;rememberOutbox(t);drawHenry(t,'bottom');void syncHenry(t,id);
  }catch{
