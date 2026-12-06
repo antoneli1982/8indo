@@ -47,23 +47,50 @@ function henryFieldIndex(stage,label){
  if(number)return Number(number[1])<=STAGES[stage].fields.length?Number(number[1])-1:-1;
  return henryStageFields[stage].findIndex((spec,j)=>[STAGES[stage].fields[j],...spec[0].split('|')].some(name=>norm(name)===key));
 }
+function henryNamedField(i,question){
+ const n=' '+norm(question).replace(/[^\p{L}\d]+/gu,' ').trim()+' ';
+ const matches=[];
+ STAGES[i].fields.forEach((name,j)=>{
+  for(const alias of [name,...henryStageFields[i][j][0].split('|')]){
+   const key=norm(alias).replace(/[^\p{L}\d]+/gu,' ').trim();
+   if(n.includes(' '+key+' ')&&!['onde','turno','equipe','sistema','apoio'].includes(key))matches.push({j,length:key.length});
+  }
+ });
+ return matches.sort((a,b)=>b.length-a.length)[0]?.j;
+}
 function henryStageFacts(p,i){
  const fields={},tools=(p.tools||[]).filter(t=>t.stage===i);
  const text=(j,lines)=>{const value=lines.filter(Boolean).join('\n');if(value)fields[j]=value};
+ const plans=tools.filter(t=>t.type==='plan').flatMap(t=>t.rows||[]).filter(r=>r.vals?.[0]);
+ const checks=tools.filter(t=>t.type==='check').flatMap(t=>t.rows||[]).filter(r=>r.evidence?.trim()&&r.status&&r.status!=='Pendente');
+ const evidence=rows=>rows.map(r=>[r.label,r.status,r.evidence].filter(Boolean).join(' · '));
+ const donePlans=plans.filter(r=>r.status==='Concluída');
+ const actions=rows=>rows.map(r=>[r.vals[0],r.vals[2],r.vals[4],r.status].filter(Boolean).join(' · '));
  if(i===0){
   if(p.problem)fields[0]='Investigar o desvio registrado no projeto: '+p.problem;
   text(1,(p.members||[]).map(m=>[m.name,m.role].filter(Boolean).join(' · ')));
  }
  if(i===1&&p.problem)fields[0]=p.problem;
+ if(i===2){text(1,actions(donePlans));text(2,evidence(checks))}
  if(i===3){
   const verified=tools.filter(t=>t.type==='why'&&t.verdict==='Verificada'&&t.test&&t.conclusion);
   TRACKS.forEach((track,j)=>text(j,verified.filter(t=>t.track===track).map(t=>t.conclusion)));
   text(3,verified.map(t=>t.track+': '+t.test));
  }
- if(i===4)text(0,tools.filter(t=>t.type==='plan').flatMap(t=>t.rows.map(r=>r.vals?.[0])));
+ if(i===4){
+  text(0,actions(plans));
+  text(3,evidence(checks.filter(r=>/piloto|ensaio|teste/.test(norm(r.label)))));
+ }
+ if(i===5)text(0,actions(donePlans));
  if(i===5&&Array.isArray(p.rates)&&p.rates.length===4&&p.rates[1]>0&&p.rates[3]>0){
   fields[1]='Antes: '+henryRate(p.rates.slice(0,2))+'\nDepois: '+henryRate(p.rates.slice(2));
  }
+ if(i===6){
+  text(0,actions(donePlans.filter(r=>/document|revis|instrucao|pfmea|procedimento|plano de controle/.test(norm(r.vals[0])))));
+  text(1,evidence(checks.filter(r=>/outr[oa]s? (?:linhas?|produtos?|postos?)|abrangencia/.test(norm(r.label)))));
+  text(2,evidence(checks.filter(r=>/padroniz|treinam|instrucao|procedimento/.test(norm(r.label)))));
+ }
+ if(i===7)text(1,evidence(checks.filter(r=>/sustent|recorrencia|acompanhamento/.test(norm(r.label)))));
  return fields;
 }
 function henryAssignments(i,input){
@@ -113,6 +140,11 @@ function henryStageReply(q,p,ctx,history){
  if(/\b(?:novo projeto|outro projeto|projeto do zero|projeto completo|relatorio (?:8d )?completo|todas as (?:etapas|disciplinas)|exemplo completo de 8\s*d)\b/.test(n))return null;
  if(/\b(?:o que falta|quais campos faltam|revise (?:a |esta )?etapa|como esta (?:a |esta )?etapa)\b/.test(n))return {text:reviewDiscipline(p,i)};
  if(question||(!explicit&&q.trim().endsWith('?'))||(!explicit&&!ctx.fill&&waiting==null)){
+  const mentioned=henryNamedField(i,q);
+  if(mentioned!=null&&(question||/\b(?:explic|mostre|consulte|revise)\w*/.test(n))&&/\b(?:campo|registrad\w*|informad\w*|preench\w*|aqui|nesta etapa)\b/.test(n)){
+   const value=String(values[mentioned]||'').trim();
+   return {text:names[mentioned]+'. '+(value?'O formulário traz “'+value+'”. ':'Esse campo está em aberto. ')+henryStageFields[i][mentioned][1]};
+  }
   if(question&&/\b(?:aqui|n?este campo|nesse campo|nesta etapa|esse campo|preench\w*)\b/.test(n)){
    const target=field??names.findIndex((_,j)=>!values[j]);return {text:target>=0?names[target]+'. '+henryStageFields[i][target][1]:reviewDiscipline(p,i)};
   }

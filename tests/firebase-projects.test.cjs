@@ -71,8 +71,9 @@ test('dois consultores podem preencher campos distintos e uma proposta repetida 
  const company='consultoria',project='p-d2';
  const initial={id:project,rev:1,ford:true,chats:[],steps:Array.from({length:8},()=>({values:{},done:true,review:'revisado'}))};
  await env.withSecurityRulesDisabled(async ctx=>{
-  await ctx.database().ref('members').update({lia:{company},bia:{company}});
-  await ctx.database().ref('companies/'+company+'/projects/'+project).set({num:1,rev:1,body:JSON.stringify(initial)});
+  const database=ctx.database();
+  await database.ref('members').update({lia:{company},bia:{company}});
+  await database.ref('companies/'+company+'/projects/'+project).set({num:1,rev:1,body:JSON.stringify(initial)});
  });
  function propose(uid,id,field,value,base=''){
   const save=openHenryClient(env,uid),turn={id,at:new Date().toISOString(),stage:1,q:'Preencher D2',text:'Proposta',author:uid};

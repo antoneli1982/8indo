@@ -449,7 +449,8 @@ test('consultar, ditar e salvar os campos da etapa no projeto existente', {timeo
  await page.evaluate(()=>{
   class LocalSpeech{
    get processLocally(){return true} set processLocally(v){window.qaLocalVoice=v}
-   static async available(){return 'available'}
+   static async available(){return window.qaLanguage||'downloadable'}
+   static async install(){window.qaLanguage='available';return true}
    start(){this.onresult({resultIndex:0,results:[Object.assign([{transcript:'Doca 2 no turno B'}],{isFinal:true})]});this.onend()}
    abort(){}
   }
@@ -483,6 +484,8 @@ test('consultar, ditar e salvar os campos da etapa no projeto existente', {timeo
  assert.deepEqual((await project()).steps,before.steps);
  await form.locator('[name="f1"]').fill('Duas fitas tensionadas por pallet');
  await fill.click();await chat.locator('#henry-stage-field').selectOption('2');
+ await chat.getByRole('button',{name:'Ditar',exact:true}).click();
+ await chat.getByRole('button',{name:'Baixar português',exact:true}).click();
  await chat.getByRole('button',{name:'Ditar',exact:true}).click();
  assert.equal(await chat.locator('#henry-input').inputValue(),'Doca 2 no turno B');
  assert.equal(await page.evaluate(()=>window.qaLocalVoice),true);

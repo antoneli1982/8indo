@@ -33,6 +33,7 @@ test('o consultor separa relatos, consulta, correções e pedidos de novos proje
  assert.deepEqual(Object.keys(project.steps[1].values),[]);
  assert.equal(ask('O que é um Ishikawa?'),null);
  assert.match(ask('Como preencho este campo?').text,/Qual peça/);
+ assert.match(ask('Como preencho o campo requisito ou padrão esperado?').text,/Como deveria estar/);
  assert.equal(ask('Crie um novo projeto 8D sobre etiquetas'),null);
  assert.match(ask('Preencha a D3: lote 24').text,/abra essa etapa/);
  assert.equal(ask('Não preencha agora').cancel,true);
@@ -48,6 +49,13 @@ test('Henry reaproveita fatos da disciplina e mantém hipóteses em investigaç�
  d4.project.tools[1].verdict='Verificada';d4.project.tools[1].test='Com a guia solta a fita escapou nos dois ensaios';d4.project.tools[1].conclusion='Folga na guia';
  const verified=d4.ask('Preencha a etapa');
  assert.deepEqual(Array.from(verified.changes,c=>c.field),[0,3]);
+ const d3=stageCase(2);
+ d3.project.tools=[{type:'plan',stage:2,rows:[{vals:['Bloquear lote 17','','Doca 2','','João'],status:'Concluída'},{vals:['Inspecionar o estoque'],status:'Planejada'}]},
+  {type:'check',stage:2,rows:[{label:'Verificação do bloqueio',evidence:'Lote 17 retido na saída',status:'Conforme'}]}];
+ const contained=d3.ask('Preencha com base nos dados do projeto').changes;
+ assert.deepEqual(Array.from(contained,c=>c.field),[1,2]);
+ assert.match(contained[0].value,/Bloquear lote 17/);assert.doesNotMatch(contained[0].value,/Inspecionar/);
+ assert.match(contained[1].value,/Lote 17 retido/);
 });
 function talk(questions, project=null){
  const turns=[];

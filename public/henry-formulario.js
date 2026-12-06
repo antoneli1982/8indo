@@ -125,21 +125,31 @@ function henryVoiceEngine(){
 function stopHenryVoice(){
  const voice=henryView.voice;henryView.voice=null;
  if(voice){voice.onresult=voice.onerror=voice.onend=null;try{voice.abort()}catch{}}
- const button=$('#henry-dictate');if(button){button.textContent='Ditar';button.setAttribute('aria-pressed','false')}
+ const button=$('#henry-dictate');if(button){button.textContent='Ditar';button.setAttribute('aria-pressed','false');delete button.dataset.install}
 }
 async function dictateHenry(){
  const t=henryView.thread,Engine=henryVoiceEngine();
  if(!Engine||!t)return;
  if(henryView.voice){stopHenryVoice();return}
  const voice=new Engine();henryView.voice=voice;
- const button=$('#henry-dictate');button.textContent='Parar';button.setAttribute('aria-pressed','true');
+ const button=$('#henry-dictate'),install=button.dataset.install==='1';button.textContent=install?'Baixando…':'Parar';button.setAttribute('aria-pressed','true');
  const error=msg=>{if(henryView.voice!==voice)return;stopHenryVoice();t.error=msg;updateHenryStatus()};
  try{
   voice.lang='pt-BR';voice.processLocally=true;voice.interimResults=false;
-  if(Engine.available&&await Engine.available({langs:['pt-BR'],processLocally:true})!=='available'){
-   error('O ditado local em português está indisponível neste navegador. Você pode digitar a mensagem.');return;
+  const language={langs:['pt-BR'],processLocally:true};
+  if(install){
+   const ok=await Engine.install(language);if(henryView.voice!==voice)return;
+   error(ok?'Português disponível. Clique em Ditar para falar.':'Não foi possível baixar o português. Você pode digitar a mensagem.');return;
   }
+  const state=Engine.available?await Engine.available(language):'available';
   if(henryView.voice!==voice)return;
+  if(state!=='available'){
+   if(state==='downloadable'&&Engine.install){
+    error('Para ditar sem enviar o áudio, baixe o português neste navegador.');
+    button.dataset.install='1';button.textContent='Baixar português';
+   }else error(state==='downloading'?'O navegador está baixando o português. Você já pode digitar.':'O ditado local em português está indisponível neste navegador. Você pode digitar a mensagem.');
+   return;
+  }
   voice.onresult=e=>{
    if(henryView.voice!==voice)return;
    const input=$('#henry-input'),words=Array.from(e.results).slice(e.resultIndex).filter(r=>r.isFinal!==false).map(r=>r[0].transcript).join(' ').trim();
