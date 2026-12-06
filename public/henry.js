@@ -22,8 +22,15 @@ function namedStages(q){
 }
 function methodAnswer(query,last=''){
  let q=norm(query);
- if(last&&/^(e |pode |me )?(um exemplo|exemplifique|de um exemplo|mais detalhes|explique melhor|como assim|como aplico)/.test(q))q+=' '+norm(last);
+ if(last&&!namedStages(q).length&&!henryTopics.slice(1).some(([re])=>re.test(q))&&/^(e |pode |me )?(um exemplo|exemplifique|de um exemplo|mais detalhes|explique melhor|como assim|como aplico)/.test(q))q+=' '+norm(last);
  const ids=namedStages(q);
+ const explicit=Array.from(q.matchAll(/\bd\s*([0-8])\b/g),m=>+m[1]);
+ const compare=/diferen|compar|versus|\bvs\b/.test(q);
+ if(compare&&explicit.includes(5)&&explicit.includes(6))return 'Em D5, a equipe verifica no piloto se a ação escolhida consegue eliminar a causa. Em D6, implanta a ação e valida se o efeito se mantém na produção. Exemplo: desafiar um bloqueio com uma etiqueta errada pertence ao piloto; acompanhar a taxa de trocas nos turnos após a implantação pertence à validação.';
+ const advanced=expertAnswer(q);
+ if(advanced&&(!/relatorio/.test(q)||!ids.length||technicalAnswers.slice(0,-1).some(([r])=>r.test(q))))return advanced;
+ const tool=henryTopics.slice(1).filter(([re])=>re.test(q)&&!/quando usar|quando aplicar|quando abrir/.test(re.source));
+ if(tool.length&&!(explicit.length>1&&compare))return tool.slice(0,compare?2:1).map(([,answer])=>answer).join('\n\n');
  const examples=['Inclua quem imprime a etiqueta e quem confere a expedição.','Na expedição, 3 de 100 caixas do turno B tinham etiqueta de outra ordem.','Bloqueie os lotes suspeitos e confira as caixas já separadas.','Verifique se a fila reteve a etiqueta anterior e por que o controle deixou a caixa passar.','Em um piloto, desafie o bloqueio com ordens iguais e diferentes.','Compare a taxa de trocas nos turnos expostos após implantar o bloqueio.','Revise a instrução e avalie outros postos que compartilham a fila.','Registre a eficácia observada e reconheça quem contribuiu.'];
  if(ids.length)return ids.map(i=>{const s=STAGES[i];return 'D'+(i+1)+' · '+s.name+'. '+s.objective+' '+s.tips.join(' ')+' Registre: '+s.fields.join(', ')+'.'+(/exemplo|na pratica|como aplic/.test(q)?' Exemplo: '+examples[i]:'')}).join('\n\n');
  const hits=henryTopics.slice(1).filter(([re])=>re.test(q));
@@ -53,8 +60,8 @@ async function answerGeneral(q){
  const last=generalChat.filter(c=>c.company===tenant?.id).at(-1);
  const base=methodAnswer(q,last?.q);
  const result={text:base,refs:[]};
- if(!base)result.refs=similar(q,'',2);
- const answer=await localAnalysis(null,0,q,result);
+ if(!base&&/\b(casos?|pesquis\w*)\b/i.test(norm(q)))result.refs=similar(q,'',2);
+ const answer=base?null:await localAnalysis(null,0,q,result);
  const examples=result.refs.map(c=>'Caso da base: '+c.problem+' Hipótese registrada: '+c.cause+' Ação do caso: '+c.action);
  generalChat.push({company:tenant?.id,q,text:answer||base||examples.join('\n\n')||'Preciso de mais detalhes para responder com a base disponível. Qual é o desvio, a disciplina ou a ferramenta que você quer investigar?'});
  render();

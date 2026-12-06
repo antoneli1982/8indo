@@ -21,24 +21,24 @@ function similar(query,context='',max=3){
  }).filter(x=>x.score>0&&(!words.length||x.match>0)).sort((a,b)=>b.score-a.score).slice(0,max).map(x=>x.c);
 }
 function advisorReply(p,stage,q,kind='ask'){
- const s=STAGES[stage],values=p.steps[stage].values,missing=s.fields.filter((_,i)=>!String(values[i]||'').trim()),context=[p.title,p.problem,...Object.values(values)].join(' '),local=similar(q,context),ask=norm(q);
- const result={text:'',refs:[],question:questions[stage]};
- const previous=p.chats.filter(c=>c.stage===stage).at(-1);
- const knowledge=kind==='ask'?methodAnswer(q,previous?.q):'';
- if(knowledge){result.text=knowledge;result.question='';return result}
- if(kind==='intervene'){
-  result.text=reviewObservation(stage,q);
-  if(local.length)result.refs=local.slice(0,1);
-  result.question=workQuestion(p,stage);return result;
+ const ask=norm(q),previous=p.chats.filter(c=>c.stage===stage).at(-1);
+ const result={text:'',refs:[],question:''};
+ const ids=namedStages(ask);
+ const conceptual=/^(como|o que|quais|quando|por que)\b/.test(ask)&&!/meu|nosso|neste|nesta|deste|desta|o que falta/.test(ask);
+ const review=kind==='report'||kind==='gap'||!conceptual&&/(revise|revisar|avalie|avaliar|audite|analise|revisao|lacunas|o que falta).*(meu|nosso|relatorio|projeto|etapa|d\s*[1-8])/.test(ask);
+ if(review){
+  const full=kind==='report'||(!ids.length&&kind!=='gap'&&/relatorio|projeto/.test(ask));
+  const stages=full?STAGES.map((_,i)=>i):ids.length?ids:[stage];
+  result.text=stages.map(i=>reviewDiscipline(p,i)).join('\n\n');return result;
  }
- if(kind==='research'||/semelhant|pesquis|refer[eê]ncia|exemplo|soluc/.test(ask)){
-   result.refs=local;result.text=local.length?'Encontrei referências relacionadas à consulta e à descrição do projeto. Compare o mecanismo da falha com o que a equipe consegue observar no posto.':'Não encontrei correspondência na base local. Tente o nome da peça, o defeito ou a operação.';
- }else if(kind==='gap'||/falta|pendente|lacuna|revis/.test(ask)){
-   result.text=missing.length?'Para concluir D'+(stage+1)+', a equipe ainda precisa registrar '+missing.map(x=>'“'+x+'”').join(', ')+'. '+s.tips[0]:'Todos os campos da etapa estão preenchidos. Confira se as evidências sustentam as conclusões e se o responsável consegue repetir a verificação.';if(!p.members.some(m=>norm(m.role).includes('opera'))&&stage===0)result.text+=' A equipe ainda não tem uma função identificada como operação.';
- }else if(/erro humano|desatencao|culpa|operador errou/.test(ask+' '+norm(context))&&stage===3){result.text='Investigue a condição que tornou o erro possível. Compare o método real nos dois turnos, os meios de identificação e a resposta do controle quando a sequência muda. Registre uma hipótese de ocorrência e outra de escape.'}
- else if(/ferramenta|usar|jun[cç][aã]o/.test(ask)){result.text='Em D'+(stage+1)+', comece com '+TOOL[s.tools[0]].name+'. '+TOOL[s.tools[0]].desc+' '+s.tips[1]+' Em Junção, escolha uma saída da ferramenta principal para alimentar a auxiliar.'}
- else if(/evidencia|testar|verificar|medir|teste/.test(ask)){result.text=s.tips[1]+' Registre a condição inicial, a hipótese, o resultado esperado e o que foi observado. Identifique o lote, o método de medição e quem acompanhou o teste.';if(local.length)result.refs=local.slice(0,1)}
- else if(/equipe|time|respons[aá]vel/.test(ask)&&stage===0){result.text='O projeto tem '+p.members.length+' integrante(s) humano(s), sob a liderança de '+p.leader+'. Inclua operação, qualidade e alguém com autoridade para liberar recursos. Combine quem coleta a evidência e quem decide sobre a contenção.'}
- else {result.text='Para investigar “'+p.title+'”, '+s.tips[0].charAt(0).toLowerCase()+s.tips[0].slice(1)+' '+s.tips[1];if(local.length){result.refs=local.slice(0,1);result.text+=' A referência abaixo sugere uma hipótese para comparar com o desvio descrito.'}if(missing.length)result.text+=' O próximo registro em aberto é “'+missing[0]+'”.'}
+ if(kind==='intervene'){result.text=reviewObservation(stage,q);return result}
+ if(kind==='research'||/\b(casos? semelhantes|pesquise|pesquisar|busque|caso\s*#?\s*\d+)\b/.test(ask)){
+  result.refs=similar(q,p.problem);result.text=result.refs.length?'Compare estas referências com as condições reais. A semelhança sugere hipóteses para testar.':'Não encontrei caso correspondente. Informe o defeito e a operação.';return result;
+ }
+ const knowledge=methodAnswer(q,previous?.q);
+ if(knowledge){result.text=knowledge;return result}
+ if(/proxim[oa] passo|por onde comec|como prosseguir|o que fazer agora/.test(ask)){result.text=reviewDiscipline(p,stage);return result}
+ result.unresolved=true;
+ result.text='Para responder a “'+q+'”, preciso de mais contexto. Qual é o desvio observado e que decisão a equipe precisa tomar?';
  return result;
 }
