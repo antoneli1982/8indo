@@ -20,7 +20,7 @@ function creationCard(t){
    '<button type="button" class="btn primary" data-henry-create>Gerar projeto</button><button type="button" class="btn" data-henry-cancel>Cancelar</button>';
  }else if(!t.savingProject)controls='<button type="button" class="btn primary" data-henry-create>Tentar salvar o projeto</button>';
  const message=choose?'Em qual empresa devo salvar “'+job.draft.title+'”?':t.savingProject?'Salvando o novo projeto na empresa…':'O projeto está preparado. A gravação precisa ser confirmada.';
- return henryBubble(job.turn.q,job.turn.author,true)+henryBubble(message,'Henry 8D',controls?'<div class="henry-project-controls">'+controls+'</div>':'');
+ return henryBubble(job.turn.q,job.turn.author,true)+henryBubble(message,'Henry 8D',false,controls?'<div class="henry-project-controls">'+controls+'</div>':'');
 }
 function createdProjectControls(turn){
  if(!turn.createdProject)return '';
@@ -32,6 +32,7 @@ function recordHenryAnswer(t,turn){
 }
 async function prepareHenryCreation(t,request,history,p,turn){
  if(request.kind==='draft'&&!request.topic&&!p?.problem&&!teamNotes(history,turn.q,turn.author).length){
+  turn.dialogue={kind:'report-topic'};
   turn.text='Que desvio devo usar para o projeto real? Me diga o que aconteceu e onde foi observado. Por exemplo: “Crie um projeto real sobre caixas com etiqueta trocada no embarque”.';
   recordHenryAnswer(t,turn);return;
  }

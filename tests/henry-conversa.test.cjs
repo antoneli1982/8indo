@@ -6,7 +6,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..', 'public');
 const files = ['casos','model','advisor','criterios8d','henry','henry-situacoes','henry-conceitos','henry-equipe','henry-projeto','henry-search','henry-model'];
-const env = vm.createContext({ window: {} });
+const env = vm.createContext({ window: {}, btoa, atob });
 for (const file of files) vm.runInContext(fs.readFileSync(path.join(root,file+'.js'),'utf8'), env, {filename:file+'.js'});
 const {groundHenry,makeSamples,henryMessages,henrySupportedDraft} = env;
 function talk(questions, project=null){
@@ -97,7 +97,7 @@ test('o analista usa as falas de participantes, a revisão e um teste para o cas
  assert.match(reader.text,/transação confirmada/);assert.doesNotMatch(reader.text,/rótulo torto/i);
 });
 test('pedidos de explicação, exemplo de ferramenta e exemplo de projeto tomam caminhos distintos',()=>{
- for(const q of ['O que é 8D?', 'Como criar um relatório 8D?', 'Me dê um exemplo de Ishikawa','Me dê um exemplo de D4'])assert.equal(env.henryReportRequest(q,[]),null,q);
+ for(const q of ['O time disse que usou um exemplo do relatório 8D','O cliente disse para criar um projeto real de embalagem', 'O que é 8D?', 'Como criar um relatório 8D?', 'Me dê um exemplo de Ishikawa','Me dê um exemplo de D4'])assert.equal(env.henryReportRequest(q,[]),null,q);
  for(const q of ['Me dê um exemplo de 8D','Gere um projeto 8D de exemplo para troca de etiquetas','Monte um relatório 8D completo de exemplo','Me dê um exemplo'])assert.equal(env.henryReportRequest(q,[]).kind,'example',q);
  assert.equal(env.henryReportRequest('Me dê um exemplo',talk(['O que é Ishikawa?'])),null);
  assert.equal(env.henryReportRequest('Me dê um exemplo',talk(['O que é 8D?'])).kind,'example');
@@ -108,7 +108,9 @@ test('materializa 29 campos, cinco tipos de ferramenta e relações válidas no 
  assert.equal(p.henryOrigin.kind,'example');assert.equal(p.demo,false);assert.equal(p.ford,true);
  assert.match(p.title,/Avaria/);assert.ok(p.d0);assert.ok(p.members.length>1);assert.equal(p.steps.length,8);
  assert.equal(p.steps.flatMap(s=>Object.values(s.values)).length,29);
- assert.ok(p.steps.every(s=>s.done&&Object.values(s.values).every(v=>v.trim())&&s.files.length===0));
+ assert.ok(p.steps.every(s=>s.done&&Object.values(s.values).every(v=>v.trim())));
+ assert.match(atob(p.steps[1].files[0].data),/SIMULADO;antes;B;200;8/);assert.match(atob(p.steps[5].files[0].data),/SIMULADO;depois;A;200;0/);
+ assert.equal(p.steps.flatMap(s=>s.files).length,3);
  assert.equal(new Set(p.tools.map(t=>t.type)).size,5);assert.deepEqual(Array.from(p.rates),[8,200,0,400]);
  const fish=p.tools.find(t=>t.type==='fish'),why=p.tools.find(t=>t.parent===fish.id);
  const plan=p.tools.find(t=>t.parent===why.id);assert.equal(plan.type,'plan');
@@ -120,8 +122,21 @@ test('materializa 29 campos, cinco tipos de ferramenta e relações válidas no 
 test('preserva o tema e mantém hipóteses, medições e decisões de casos reais em aberto',()=>{
  const q='Crie um projeto real sobre divergência de saldo no estoque',req=env.henryReportRequest(q,[]);
  const p=env.buildHenryProject(req,[],null,q,'Ivan');
- assert.equal(p.henryOrigin.kind,'draft');assert.match(p.title,/saldo/);assert.ok(p.steps.every(s=>!s.done));assert.equal(p.rates,undefined);
+ assert.equal(p.henryOrigin.kind,'draft');assert.match(p.title,/saldo/);assert.ok(p.steps.every(s=>!s.done));assert.equal(p.rates,undefined);assert.ok(p.steps.every(s=>s.files.length===0));
  assert.ok(p.tools.filter(t=>t.type==='why').every(t=>t.verdict==='Em análise'));
  const custom=env.buildHenryProject({kind:'example',topic:'Mancha no verniz do capô'},[],null,'Gere um exemplo','Ivan');
  assert.match(custom.title,/verniz/);assert.doesNotMatch(custom.title,/etiqueta/i);
+});
+
+test('continua o pedido de tema e aproveita os relatos do caso real sem inventar anexos',()=>{
+ const turns=[{q:'Crie um projeto real',text:'Qual desvio?',dialogue:{kind:'report-topic'}}];
+ const request=env.henryReportRequest('Etiquetas saíram trocadas na expedição',turns);
+ assert.equal(request.kind,'draft');assert.match(request.topic,/expedição/);
+ const notes=[{q:'Operação relatou que o controle liberou a caixa divergente no embarque.',author:'Operação'},
+  {q:'Qualidade informou que o teste mostrou a fila com a ordem anterior.',author:'Qualidade'},
+  {q:'Antes foram 4 de 200, depois 1 de 400.',author:'Qualidade'}];
+ const p=env.buildHenryProject({kind:'draft',topic:''},notes,null,'Monte um relatório real com base nos relatos do time','Ivan');
+ assert.match(p.steps[3].values[1],/controle liberou/);
+ assert.match(p.steps[3].values[3],/fila com a ordem anterior/);assert.deepEqual(Array.from(p.rates),[4,200,1,400]);
+ assert.equal(p.steps.flatMap(s=>s.files).length,0);assert.ok(p.steps.every(s=>!s.done));
 });

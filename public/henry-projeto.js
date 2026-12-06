@@ -2,19 +2,29 @@
 
 function henryReportRequest(q,turns){
  const n=lessonText(q),last=turns.at(-1),example=/\b(?:exemplos?|simulad[oa]|fictici[oa]|didatic[oa]|demonstracao|modelo)\b/.test(n);
+ if(last?.dialogue?.kind==='report-topic'&&!/[?]/.test(q)&&!/^(?:cancel|esquec|deixa|nao |na verdade nao|mudando|explic|o que|qual |oi$|obrigad)/.test(n)&&!example){
+  return {kind:'draft',topic:q.trim().slice(0,180),preview:false};
+ }
  const report=/\b(?:um|novo|o)\s+projeto\s+(?:real|completo|do zero)\b/.test(n)||/\b(?:cri[ae]\w*|ger[ae]\w*|mont[ae]\w*|abri?r?|abra)\s+(?:um |o |novo )*projeto\b/.test(n)||/\b(?:8\s*d|oito disciplinas|relatorio|novo projeto|projeto completo|todas as etapas|todas as disciplinas|d1 (?:a|ate) d8)\b/.test(n);
  const create=/\b(?:cri[ae]\w*|ger[ae]\w*|mont[ae]\w*|preench\w*|elabor\w*|prepar[ae]\w*|faca|fazer|abr[ai]\w*|desenvolv\w*|construa|construir)\b/.test(n);
  const followExample=/^(?:(?:por favor|henry|me|pode|quero|preciso|de|da|dar|traga|mostr[ae]|gere|monte|crie|faca|apenas|so|um|o)\s+)*exemplo(?:\s+completo)?[!?. ]*$/.test(n);
+ const polite=n.replace(/^(?:(?:por favor|por gentileza|henry|voce|me|pode(?:ria)?|quero(?: que (?:voce|o henry))?|preciso(?: que voce)?|gostaria(?: que voce)?|vamos|apenas|so|entao|agora)[, :]+\s*)+/,'');
+ const order=/^(?:cri[ea]\w*|ger[ea]\w*|mont[ea]\w*|preench\w*|elabor\w*|faca|fazer|prepar\w*|abra|abrir|constr\w*|desenvolv\w*|inclu\w*|inici\w*|oferec\w*|d[ea](?:r)?|traz|traga|trazer|mostr\w*|mand\w*|envi\w*|fornec\w*|exemplifi\w*)\b/.test(polite)||
+  /^(?:(?:um|o|outro)\s+)?(?:exemplo|modelo|relatorio|projeto)\b/.test(polite)||
+  /\b(?:e|tambem|por favor|quero que (?:voce|o henry))[, ]+(?:crie|gere|monte|elabore|faca)\b/.test(n);
+ const avoidWrite=/\b(?:nao (?:quero (?:que (?:voce )?)?)?(?:cri\w*|salv\w*|ger\w*|grav\w*)|sem (?:cri\w*|salv\w*|ger\w*|grav\w*)|(?:so|apenas) (?:aqui|na conversa)|somente (?:aqui|na conversa))\b/.test(n);
+ if(!order&&!avoidWrite)return null;
  const toolOnly=namedLessons(n).some(l=>l.id!=='8d')&&!report;
  const methodContext=!last||last.dialogue?.ids?.includes('8d')||/\b8\s*d\b/.test(lessonText(last.topic||last.q))&&!last.dialogue;
  const education=/\b(?:o que e|qual [ea] a? ?diferen|conceito|como (?:eu )?(?:crio|criar|preencho|preencher|gero|gerar|faco|fazer)|me ensine a|explique como|explica como)\b/.test(n);
  if(education&&!/\b(?:tambem|e (?:crie|gere|monte))\b/.test(n))return null;
  const complete=/\b(?:completo|todas as partes|do zero|relatorio|novo projeto)\b/.test(n);
- if(toolOnly||!(report&&(create||example)||followExample&&methodContext||example&&complete||/^(?:crie|gere|monte|faca) (?:um )?exemplo\b/.test(n)))return null;
+ if(toolOnly||!(report&&(create||example)||followExample&&methodContext||example&&complete||example&&(methodContext||create)&&order))return null;
  if(/\b(?:nao (?:crie|criar|gerar|gere|salve|salvar)|sem (?:criar|salvar|gerar) (?:um |o )?projeto|so (?:aqui|na conversa)|apenas (?:aqui|na conversa))\b/.test(n)&&!example)return null;
- const preview=/nao (?:crie|criar|salve|salvar|gere) (?:um |o |nenhum )?projeto|sem (?:criar|salvar|gerar) (?:um |o )?projeto|so (?:aqui|na conversa)|apenas (?:aqui|na conversa)/.test(n);
- const topicMatch=q.match(/(?:\btema\s*[:=]|\b(?:sobre|para (?:o caso |um caso |um problema )?de|referente a|com o tema|do problema|para o problema de|para o problema|para o caso|para|com base em|a partir de)\s+|:\s*|\b(?:8\s*d|relat[oó]rio|projeto)\s+de\s+)(.+)/i);
+ const preview=avoidWrite;
+ const topicMatch=q.match(/(?:\btema\s*[:=]|\b(?:sobre|para (?:o caso |um caso |um problema )?de|referente a|com o tema|do problema|para o problema de|para o problema|para o caso|para|com base em|a partir de)\s+|:\s*|\b(?:8\s*d|relat[oó]rio|projeto|exemplo)\s+de\s+)(.+)/i);
  let topic=(topicMatch?.[1]||'').replace(/[,.;]?\s*(?:sem (?:criar|salvar) (?:um |o )?projeto|s[oó] na conversa|por favor)[.?! ]*$/i,'').replace(/[?!. ]+$/,'').trim().slice(0,180);
+ if(/^8\s*d\s+(?:para|sobre|de)\s+/i.test(topic))topic=topic.replace(/^8\s*d\s+(?:para|sobre|de)\s+/i,'');
  if(/^(?:exemplo|zero|8\s*d|qualidade|mim|meu caso|nosso caso|esse caso|este caso|nosso problema|o time|nossa conversa)$/i.test(topic))topic='';
  const real=/\b(?:caso real|dados reais|projeto real|relato (?:do time|da equipe)|nosso (?:caso|problema)|meu (?:caso|problema)|com (?:os |esses )?dados (?:da|do)|nao (?:simule|invente))\b/.test(n)||!example&&!followExample&&!!topic;
  return {kind:real?'draft':'example',topic,preview};
@@ -71,7 +81,7 @@ function draftFields(s,topic,notes){
  const observed=lines.filter((_,i)=>notes[i].kind!=='Hipótese relatada');
  const hypotheses=lines.filter((_,i)=>notes[i].kind==='Hipótese relatada');
  const containment=notes.filter(n=>/bloque|retiv|segreg|quarenten/.test(norm(n.item))&&!/nao |suspeit|precisa|vamos/.test(norm(n.item))).map(n=>n.item);
- return {values:[
+ const body={values:[
   ['Investigar '+topic+'.','Proposta: operação reconstrói a sequência, qualidade verifica a evidência e engenharia conduz a comparação. Confirmar pessoas e papéis.','A definir com a liderança: responsável por decisões e recursos necessários.'],
   [observed.join('\n')||topic,'A confirmar com a equipe: requisito aplicável, unidade e critério de aceitação.','A confirmar o local, o período e a primeira detecção nos registros.',metric?henryRate(metric):'A medir: quantidade afetada e total avaliado no mesmo período.'],
   ['A delimitar a partir do último registro conforme.',containment.join('\n')||'Proposta: localizar e reter o material suspeito conforme o risco e registrar os destinos.','A verificar: reconciliação das quantidades e resultado da triagem.','Combinar o critério de retirada com a equipe e o cliente quando aplicável.'],
@@ -81,6 +91,27 @@ function draftFields(s,topic,notes){
   ['Revisar o plano de controle, PFMEA e instruções aplicáveis após verificar a causa.','Mapear postos e produtos expostos ao mesmo mecanismo.','Designar um responsável e registrar a revisão e a verificação no posto.'],
   ['Consolidar a lição quando houver resultado verificado.','Pendente: anexar a série de acompanhamento e verificar o critério de eficácia.','Aprovação e reconhecimento pendentes de avaliação da equipe.']
  ]};
+ const channels=[
+  [1,1,/requisito|especificacao|padrao (?:exige|determina)|tolerancia/],[1,2,/turno|doca|posto|embarque|recebimento/],
+  [2,0,/ultimo lote conforme|lotes? suspeit|alcance do bloqueio/],[2,2,/triagem (?:mostrou|encontrou)|conciliamos|foram retid/],
+  [3,0,/causa de ocorrencia|causa raiz|(?:teste|ensaio) (?:mostrou|indicou|reproduziu)/],[3,1,/escape|nao detectou|controle (?:liberou|deixou)|leitor (?:liberou|permitiu)/],
+  [3,3,/executamos (?:o |um )?teste|testamos|o teste (?:mostrou|refutou|confirmou)|log (?:mostrou|registrou)/],
+  [4,0,/acao (?:corretiva|permanente) (?:proposta|escolhida)/],[4,3,/resultado do piloto|no piloto|o piloto/],
+  [5,0,/implantamos|foi implantad/],[6,0,/revisamos|revisao (?:da instrucao|do plano|do pfmea)/]
+ ];
+ for(const [stage,field,pattern] of channels){
+  const matches=notes.filter(n=>pattern.test(norm(n.item)));
+  if(matches.length)body.values[stage][field]='Relatos a conferir com a equipe:\n'+matches.map(n=>'• '+(n.author?n.author+': ':'')+n.item).join('\n')+'\n'+body.values[stage][field];
+ }
+ for(const n of [...notes].reverse()){
+  if(!/\bantes\b/.test(norm(n.item)))continue;
+  const periods=norm(n.item).split(/\b(?:depois|apos a implantacao)\b/);
+  const pairs=periods.map(henryCounts);
+  if(pairs.length===2&&pairs.every(a=>a&&a[1]>0&&a[0]<=a[1])&&!/ocorrencias? |divergencias? |defeitos? |falhas? /.test(norm(n.item))){
+   body.rates=pairs.flat();body.values[5][1]='Contagens relatadas pela equipe. Antes: '+henryRate(pairs[0])+' Depois: '+henryRate(pairs[1]);break;
+  }
+ }
+ return body;
 }
 function fillReportTools(p,s,example,pair){
  const add=(type,stage,title)=>{const tool=newTool(type,stage,title);p.tools.push(tool);return tool};
@@ -114,12 +145,25 @@ function fillReportTools(p,s,example,pair){
  const closeCheck=add('check',7,'Revisão final da equipe');
  closeCheck.rows=[{id:uid(),label:'Eficácia e decisão final',status:example?'Conforme':'Pendente',evidence:p.steps[7].values[2]}];
 }
+function attachSimulatedRecords(p){
+ const [affected,before,,after]=p.rates;
+ function add(stage,name,headers,rows){
+  const csv=[headers,...rows].map(row=>row.join(';')).join('\r\n')+'\r\n';
+  p.steps[stage].files.push({id:uid(),name:'EXEMPLO-SIMULADO-'+name+'.csv',data:btoa(csv)});
+ }
+ const h=['natureza','etapa','turno','avaliadas','afetadas'];
+ add(1,'D2-contagem',h,[['SIMULADO','antes','B',before,affected]]);
+ add(4,'D5-piloto',['natureza','desafio','quantidade','resposta_esperada','resultado'],
+  [['SIMULADO','condicao_divergente',10,'reter','10 retidas'],['SIMULADO','condicao_conforme',10,'liberar','10 liberadas']]);
+ const first=Math.floor(after/2);
+ add(5,'D6-acompanhamento',h,[['SIMULADO','depois','A',first,0],['SIMULADO','depois','B',after-first,0]]);
+}
 function buildHenryProject(request,turns,source,q,author){
- const useHistory=!request.topic||/com (?:base |os dados)|nosso caso|relato do time|dados da equipe|nossa conversa/.test(lessonText(q));
+ const useHistory=/com (?:base |os dados)|nosso caso|relato do time|dados da equipe|nossa conversa|esse caso|este caso/.test(lessonText(q))||!request.topic&&(request.kind==='draft'||!!source||turns.at(-1)?.dialogue?.kind==='team');
  const notes=teamNotes(useHistory?turns:[],q,author);
  const example=request.kind==='example';
  const topic=request.topic||source?.title||notes.at(-1)?.item||'Etiqueta de outra ordem na expedição';
- const theme=request.topic||[source?.problem,topic,notes.map(x=>x.item).join(' ')].filter(Boolean).join(' ');
+ const theme=request.topic||notes.map(x=>x.item).join(' ')||source?.problem||topic;
  const s=situationForReport(theme);
  const title=(request.topic||source?.title||s.title).slice(0,155);
  const observedPair=henryCounts(q)||[...(useHistory?turns:[])].reverse().map(t=>t.metric||henryCounts(t.q)).find(Boolean);
@@ -135,7 +179,7 @@ function buildHenryProject(request,turns,source,q,author){
   p.steps[i].values=Object.fromEntries(values.map((v,j)=>[j,v]));
   p.steps[i].done=example;p.steps[i].review=example?day([-14,-13,-12,-10,-8,-1,0,0][i]):'';
  }
- if(body.rates)p.rates=body.rates;
+ if(body.rates){p.rates=body.rates;if(example)attachSimulatedRecords(p)}
  fillReportTools(p,s,example,pair);
  return p;
 }
