@@ -1,6 +1,9 @@
 'use strict';
 
 const henryReferences=[
+ {key:'msa',match:/\bmsa\b|repetibilidade|reprodutibilidade/,title:'ASQ · Estudo de repetibilidade e reprodutibilidade',url:'https://asq.org/quality-resources/gage-repeatability',term:'Análise de sistemas de medição'},
+ {key:'fmea',match:/\b(?:p?fmea|amef)\b/,title:'ASQ · FMEA',url:'https://asq.org/quality-resources/fmea',term:'Análise de modos de falha e seus efeitos'},
+ {key:'pdca',match:/\bpdca\b/,title:'ASQ · Ciclo PDCA',url:'https://asq.org/quality-resources/pdca-cycle',term:'PDCA'},
  {key:'8d',match:/\b8d\b|\bd\s*[0-8]\b|oito disciplinas/,title:'ASQ · Eight Disciplines',url:'https://asq.org/quality-resources/eight-disciplines-8d',term:'Método 8D'},
  {key:'fish',match:/ishikawa|espinha de peixe|\b6m\b/,title:'ASQ · Diagrama de Ishikawa',url:'https://asq.org/quality-resources/fishbone',term:'Diagrama de Ishikawa'},
  {key:'pareto',match:/pareto|prioriz.*defeito/,title:'ASQ · Diagrama de Pareto',url:'https://asq.org/quality-resources/pareto',term:'Diagrama de Pareto'},
@@ -48,7 +51,7 @@ function henryQuestionContext(q,turns){
  const correction=/^(na verdade|corrigindo|corrigindo o dado|eu quis dizer|correcao)/.test(n);
  const follow=!!last&&(/^(e\b|entao\b|nesse caso|neste caso|com esses|com esses dados|disso|por que\??$|por que isso|como assim|continue|detalhe|mais detalhes|resum[ae]|simplifi|de um exemplo|me d[ae] um exemplo|da um exemplo|um exemplo|pode dar um exemplo|exemplifi|pode explicar|mostre um exemplo|como (testo|verifico|comprovo|aplico) (isso|essa|esse)|(?:qual (o |e o )?)?proximo passo)/.test(n)||correction||henryFieldReply(q,last));
  const prior=last?.topic||last?.q||'';
- const ownTopic=namedStages(n).length||henryReferences.slice(1).some(r=>r.match.test(n))||qualityGlossary.some(([re])=>re.test(n))||henryTopics.slice(1,13).some(([re])=>re.test(n));
+ const ownTopic=namedStages(n).length||henryReferences.some(r=>r.key!=='8d'&&r.match.test(n))||qualityGlossary.some(([re])=>re.test(n))||henryTopics.slice(1,13).some(([re])=>re.test(n));
  const topic=follow&&!ownTopic&&!correction?prior:q;
  return {n,last,follow,prior,topic:topic.slice(0,600),lookup:follow&&!ownTopic?q+' '+prior:q};
 }
@@ -152,7 +155,11 @@ function followUpExample(subject){
  if(/d5|d6|piloto|validacao|eficacia/.test(q))return 'Exemplo: no piloto, apresente uma etiqueta de outra ordem e registre se o bloqueio impede a liberação. Na produção, acompanhe quantas trocas de ordem ocorreram, em quais turnos e quantas caixas divergentes chegaram à conferência. O primeiro teste verifica o mecanismo; o segundo mede o efeito na rotina.';
  return '';
 }
-function groundHenry(q,turns,p,i,invitation=''){
+function groundHenry(q,turns,p,i,invitation='',author=''){
+ const lesson=teachHenry(q,turns,p);if(lesson)return lesson;
+ if(!/\b(?:calcule|calcular|em ppm|qual (?:e )?a (?:taxa|porcentagem))\b/.test(lessonText(q))){
+  const analysis=hearingHenry(q,turns,p,author);if(analysis)return analysis;
+ }
  const cx=henryQuestionContext(q,turns),n=cx.n;
  const asksCase=/\bcasos?\b|semelhant|referencia pratica/.test(n);
  const subject=(cx.lookup+' '+(invitation||'')).trim();
@@ -229,7 +236,7 @@ function groundHenry(q,turns,p,i,invitation=''){
   return finish(stages.map(j=>reviewDiscipline(p,j)).join('\n\n'),true);
  }
  const fact=henryProjectFacts(p,n);if(fact)return finish(fact,true);
- if(invitation)return finish(reviewObservation(i,q));
+ if(invitation&&henryFieldReply(q,{text:invitation}))return finish(reviewObservation(i,q));
  if(/resum[ae].*(conversa|falamos)|o que (eu (disse|informei)|conversamos)/.test(n)){
   if(!turns.length)return finish('Esta é a primeira mensagem neste contexto. Que desvio você quer investigar?',true);
   return finish('Nesta conversa, os últimos pontos foram:\n'+turns.slice(-4).map(t=>'• '+t.q+' → '+t.text.split(/[\n]/)[0].slice(0,210)).join('\n'),true);

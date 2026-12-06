@@ -27,3 +27,5 @@
 @media(max-width:490px){#top:has(.henry-tab) .crumb,#top:has(.henry-tab) .localtop{display:none}.henry-context-label{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}.henry-tab{min-height:44px}.henry-mode{min-height:36px}}
 @media(max-height:450px){.henry-head{padding-block:4px}.henry-head img{height:28px;width:28px}.henry-meta{display:none}.henry-empty{margin-top:8px}}
 @media print{#henry-chat,.henry-tab{display:none!important}}
+
+.henry-project-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 12px}.henry-project-controls label{min-width:0;max-width:100%}.henry-project-controls select{max-width:100%}.henry-project-controls .btn{min-height:42px}

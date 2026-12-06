@@ -7,7 +7,7 @@ const http = require('node:http');
 const {chromium} = require('playwright-core');
 
 test('o modelo local real gera texto em português após desligar a rede', {timeout:450000}, async t=>{
- const scripts=['casos','model','advisor','criterios8d','henry','henry-search','henry-model'];
+ const scripts=['casos','model','advisor','criterios8d','henry','henry-situacoes','henry-conceitos','henry-equipe','henry-projeto','henry-search','henry-model'];
  const server=http.createServer(async(req,res)=>{
   const name=new URL(req.url,'http://localhost').pathname.slice(1);
   if(!name){res.setHeader('Content-Type','text/html');res.end('<meta charset="utf-8"><script>function pref(k,v){if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}</script>'+scripts.map(s=>'<script src="/'+s+'.js"></script>').join(''));return}

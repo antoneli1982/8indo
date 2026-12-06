@@ -37,6 +37,10 @@ function ensureHenryDialog(){
   const suggestion=e.target.closest('[data-henry-suggest]');
   if(suggestion){$('#henry-input').value=suggestion.dataset.henrySuggest;void sendHenry();return}
   const t=henryView.thread;if(!t)return;
+  const created=e.target.closest('[data-henry-project]');
+  if(created){void openCreatedHenryProject(t,created.dataset.henryProject,created.dataset.destination).catch(err=>{t.error=err.message;drawHenry(t)});return}
+  if(e.target.closest('[data-henry-create]')){void commitHenryCreation(t,$('#henry-log [data-henry-company]')?.value);return}
+  if(e.target.closest('[data-henry-cancel]')&&!t.savingProject){t.creation=null;t.error='';persistHenryCreation(t);drawHenry(t);return}
   if(e.target.closest('[data-henry-older]')){t.limit+=50;observeOpenHenry(t,true)}
   const retry=e.target.closest('[data-henry-retry]');if(retry)void syncHenry(t,retry.dataset.henryRetry);
  };
@@ -53,7 +57,7 @@ function getHenryThread(project){
  if(!henryThreads.has(key)){
   const t={scope,key,project,turns:project?.chats||[],confirmed:new Map(),outbox:new Map(),draft:'',limit:50,loading:true,pending:null,error:''};
   try{for(const turn of JSON.parse(sessionStorage.getItem('8indo.henry.unsent.'+key)||'[]'))if(turn.id&&turn.q&&turn.text)t.outbox.set(turn.id,{turn,state:'retry'})}catch{}
-  henryThreads.set(key,t);
+  t.creation=restoreHenryCreation(t);henryThreads.set(key,t);
  }
  return henryThreads.get(key);
 }
@@ -76,7 +80,7 @@ function updateHenryModelUI(){
 function updateHenryStatus(){
  const t=henryView.thread;if(!t||!$('#henry-chat')?.open)return;
  $('#henry-status').textContent=t.error||(t.pending?'Henry está analisando…':t.loading?'Carregando histórico…':t.scope.project?'Projeto · conversa compartilhada com a equipe':'Pessoal · salva neste navegador');
- $('.henry-send').disabled=!!t.pending||t.denied||!$('#henry-input').value.trim();
+ $('.henry-send').disabled=!!t.pending||!!t.creation||t.denied||!$('#henry-input').value.trim();
 }
 function henrySources(turn){
  const cases=(Array.isArray(turn.refs)?turn.refs:[]).map(id=>window.CASES?.find(c=>String(c.id)===String(id))).filter(Boolean);
@@ -95,8 +99,8 @@ function drawHenry(t,scroll='keep'){
  const log=$('#henry-log'),oldHeight=log.scrollHeight,oldTop=log.scrollTop,bottom=oldHeight-oldTop-log.clientHeight<85;
  const turns=henryTimeline(t);
  let html=turns.length>t.limit?'<button type="button" class="henry-older" data-henry-older>Ver mensagens anteriores</button>':'';
- if(!turns.length&&!t.pending&&!henryView.invitation&&!t.denied){
-  const prompts=t.project?['Revisar meu relatório','Qual é o próximo passo?','Buscar um caso semelhante']:['Por onde começo um 8D?','Qual a diferença entre D5 e D6?'];
+ if(!turns.length&&!t.pending&&!t.creation&&!henryView.invitation&&!t.denied){
+  const prompts=t.project?['Revisar meu relatório','Qual é o próximo passo?','Buscar um caso semelhante']:['Por onde começo um 8D?','Qual a diferença entre D5 e D6?'];prompts.push('Gerar um exemplo completo de 8D');
   html+='<div class="henry-empty"><h3>'+esc(t.project?'Qual ponto do projeto vamos investigar?':'O que você quer investigar?')+'</h3><div class="henry-suggestions">'+prompts.map(q=>'<button type="button" data-henry-suggest="'+attr(q)+'">'+esc(q)+'</button>').join('')+'</div></div>';
  }
  for(const turn of turns.slice(-t.limit)){
@@ -104,9 +108,10 @@ function drawHenry(t,scroll='keep'){
   html+=henryBubble(turn.q,turn.author||(t.scope.project?'Equipe':'Você'),true);
   const state=t.outbox.get(turn.id)?.state;
   const sync=state==='retry'?'<button type="button" class="henry-retry" data-henry-retry="'+attr(turn.id)+'">Tentar salvar novamente</button>':state==='saving'?'<p class="henry-note">Salvando…</p>':'';
-  html+=henryBubble(turn.text,'Henry 8D'+(Number.isInteger(turn.stage)?' · D'+(turn.stage+1):'')+(turn.engine?' · '+turn.engine:''),false,henrySources(turn)+sync);
+  html+=henryBubble(turn.text,'Henry 8D'+(Number.isInteger(turn.stage)?' · D'+(turn.stage+1):'')+(turn.engine?' · '+turn.engine:''),false,createdProjectControls(turn)+henrySources(turn)+sync);
   if(turn.question)html+=henryBubble(turn.question,'Pergunta de Henry');
  }
+ if(t.creation)html+=creationCard(t);
  if(henryView.invitation)html+=henryBubble(henryView.invitation,'Henry 8D');
  if(t.pending){
   if(t.pending.invitation)html+=henryBubble(t.pending.invitation,'Henry 8D');
@@ -160,14 +165,20 @@ async function syncHenry(t,id){
 }
 async function sendHenry(){
  const t=henryView.thread,input=$('#henry-input'),q=input.value.trim();
- if(!t||!q||t.pending||t.denied)return;
+ if(!t||!q||t.pending||t.creation||t.denied)return;
  const p=t.project,history=henryTimeline(t),cx=henryQuestionContext(q,history);
  const here=p&&selected()?.id===p.id&&['project','tool','reports'].includes(screen);
  const i=namedStages(cx.n)[0]??(cx.follow&&Number.isInteger(cx.last?.stage)?cx.last.stage:here?stage:p?current(p):0);
  const invitation=henryView.invitation,author=operator.login,id=firebase.database().ref().push().key,at=stamp();
  t.pending={q,author,invitation};henryView.invitation='';t.error='';input.value='';input.style.height='auto';t.draft='';drawHenry(t,'bottom');
  try{
-  const ground=groundHenry(q,history,p,i,invitation);
+  const request=henryReportRequest(q,history);
+  if(request){
+   const turn={id,at,q,author,topic:'Relatório 8D',dialogue:{kind:'report'},text:'',engine:'Henry 8D',refs:[]};
+   if(p)turn.stage=i;if(invitation)turn.invitation=invitation;
+   await prepareHenryCreation(t,request,history,p,turn);return;
+  }
+  const ground=groundHenry(q,history,p,i,invitation,author);
   const askedWeb=/na internet|na web|fonte publica|pesquis[aer]* online/.test(norm(q));
   const explicit=q.match(/^(?:pesquis[ae]r?|bus(?:que|car))\s+(?:na internet|na web|online)\s*:\s*([\p{L}\p{N} ()-]{2,75})[?.!]?$/iu);
   const term=explicit?explicit[1].trim():ground.publicTerm;
@@ -179,9 +190,10 @@ async function sendHenry(){
   if(askedWeb&&!ground.web)answer+=term?'\n\nA consulta pública não retornou uma referência agora.':'\n\nPara pesquisar um conceito público específico, escreva “pesquise na internet: nome do conceito”.';
   const turn={id,at,q,author,topic:ground.topic,text:answer.slice(0,32000),engine:generated?.engine||(ground.web?'Base 8D e consulta pública':'Base técnica 8D')};
   if(p)turn.stage=i;if(invitation)turn.invitation=invitation;
+  if(ground.dialogue)turn.dialogue=ground.dialogue;
   turn.refs=ground.refs;if(ground.metric)turn.metric=ground.metric;if(ground.eventCount)turn.eventCount=ground.eventCount;if(ground.sourceKeys.length)turn.sourceKeys=ground.sourceKeys;
   if(ground.web)turn.web={id:ground.web.id,title:ground.web.title};
-  t.outbox.set(id,{turn,state:'new'});t.pending=null;rememberOutbox(t);drawHenry(t,'bottom');void syncHenry(t,id);
+  recordHenryAnswer(t,turn);
  }catch{
   t.pending=null;t.error='A consulta foi interrompida. Sua mensagem está pronta para tentar novamente.';t.draft=q;
   if(henryView.thread===t){input.value=q;henryView.invitation=invitation}drawHenry(t,'bottom');

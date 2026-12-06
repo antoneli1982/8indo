@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..', 'public');
-const files = ['casos','model','advisor','criterios8d','henry','henry-search','henry-model'];
+const files = ['casos','model','advisor','criterios8d','henry','henry-situacoes','henry-conceitos','henry-equipe','henry-projeto','henry-search','henry-model'];
 const env = vm.createContext({ window: {} });
 for (const file of files) vm.runInContext(fs.readFileSync(path.join(root,file+'.js'),'utf8'), env, {filename:file+'.js'});
 const {groundHenry,makeSamples,henryMessages,henrySupportedDraft} = env;
@@ -66,4 +66,62 @@ test('o texto gerado precisa acompanhar a pergunta e os dados consultados',()=>{
  assert.equal(henrySupportedDraft(unrelated,q,[],ground),false);
  assert.equal(henrySupportedDraft({text:ground.text},q,[],ground),true);
  assert.equal(henrySupportedDraft({text:ground.text+' O bloqueio custa 18500 reais.'},q,[],ground),false);
+});
+
+test('ensina conceitos e desambigua OD inclusive durante a intervenção de D4',()=>{
+ const p=makeSamples()[0];
+ for(const q of ['OD?','Me explica o que é o OD','HENRY 8D, EXPLIQUE O QUE É OD','o que seria o OD?']){
+  const r=groundHenry(q,[],p,3,'Que controle deixou a caixa passar?');
+  assert.match(r.text,/letra O/);assert.match(r.text,/D0/);assert.match(r.text,/oito disciplinas/i);assert.equal(r.exact,true);
+  assert.doesNotMatch(r.text,/o que você observou no posto/i);
+ }
+ for(const q of ['D zero','0 D','D-0','0D?'])assert.match(groundHenry(q,[],null,0).text,/preparação/);
+ for(let i=1;i<=8;i++){const r=groundHenry('Me explique D'+i,[],null,0);assert.match(r.text,/Exemplo prático/);assert.ok(r.text.length>130)}
+ const lessons=talk(['O que é OD?','O segundo','Me dá um exemplo']);
+ assert.match(lessons[1].text,/D0/);assert.match(lessons[2].text,/embarque/);
+ const local=talk(['Aqui OD significa Ordem de Devolução','Me explica o que é OD']);assert.match(local.at(-1).text,/Ordem de Devolução/);
+ const cmp=groundHenry('Qual a diferença entre D0 e D8?',[],p,3,'Qual foi o teste?');
+ assert.match(cmp.text,/D0/);assert.match(cmp.text,/D8/);
+ assert.match(groundHenry('O que é Ishikawa?',[],p,3,'Qual controle falhou?').text,/famílias/);
+ assert.doesNotMatch(groundHenry('Me explica a sigla XZQ92',[],p,3,'Qual teste?').text,/resultado esperado|observou no posto|caso \d/i);
+});
+test('o analista usa as falas de participantes, a revisão e um teste para o caso',()=>{
+ const turns=[];
+ for(const [author,q] of [['Bianca','A operação relatou que a etiqueta estava correta na impressão.'],['Miguel','A qualidade suspeita que a etiqueta foi trocada na aplicação.']]){
+  turns.push({q,author,...groundHenry(q,turns,null,3,'',author)});
+ }
+ const answer=groundHenry('Como analista, o que você acha dos relatos?',turns,null,3,'','Ivan');
+ assert.match(answer.text,/Bianca/);assert.match(answer.text,/Miguel/);assert.match(answer.text,/Hipótese relatada/);
+ assert.match(answer.text,/mesma caixa|identificador da caixa/);assert.match(answer.text,/Se o log/);assert.equal(answer.refs.length,0);
+ const reader=groundHenry('O time disse que o leitor apitou. Manutenção disse que não há leitura no log. Como verificamos?',[],null,3);
+ assert.match(reader.text,/transação confirmada/);assert.doesNotMatch(reader.text,/rótulo torto/i);
+});
+test('pedidos de explicação, exemplo de ferramenta e exemplo de projeto tomam caminhos distintos',()=>{
+ for(const q of ['O que é 8D?', 'Como criar um relatório 8D?', 'Me dê um exemplo de Ishikawa','Me dê um exemplo de D4'])assert.equal(env.henryReportRequest(q,[]),null,q);
+ for(const q of ['Me dê um exemplo de 8D','Gere um projeto 8D de exemplo para troca de etiquetas','Monte um relatório 8D completo de exemplo','Me dê um exemplo'])assert.equal(env.henryReportRequest(q,[]).kind,'example',q);
+ assert.equal(env.henryReportRequest('Me dê um exemplo',talk(['O que é Ishikawa?'])),null);
+ assert.equal(env.henryReportRequest('Me dê um exemplo',talk(['O que é 8D?'])).kind,'example');
+ assert.equal(env.henryReportRequest('Monte um exemplo de 8D para atraso, só na conversa',[]).preview,true);
+});
+test('materializa 29 campos, cinco tipos de ferramenta e relações válidas no esquema do projeto',()=>{
+ const p=env.buildHenryProject({kind:'example',topic:'Avaria de embalagem'},[],null,'Gere um exemplo 8D para avaria','Ivan');
+ assert.equal(p.henryOrigin.kind,'example');assert.equal(p.demo,false);assert.equal(p.ford,true);
+ assert.match(p.title,/Avaria/);assert.ok(p.d0);assert.ok(p.members.length>1);assert.equal(p.steps.length,8);
+ assert.equal(p.steps.flatMap(s=>Object.values(s.values)).length,29);
+ assert.ok(p.steps.every(s=>s.done&&Object.values(s.values).every(v=>v.trim())&&s.files.length===0));
+ assert.equal(new Set(p.tools.map(t=>t.type)).size,5);assert.deepEqual(Array.from(p.rates),[8,200,0,400]);
+ const fish=p.tools.find(t=>t.type==='fish'),why=p.tools.find(t=>t.parent===fish.id);
+ const plan=p.tools.find(t=>t.parent===why.id);assert.equal(plan.type,'plan');
+ assert.ok(fish.rows.some(r=>r.id===why.source));assert.equal(why.answers.length,5);assert.ok(why.answers.every(Boolean));
+ assert.equal(plan.rows[0].vals.length,7);assert.ok(plan.rows[0].vals.every(Boolean));
+ assert.ok(p.tools.filter(t=>t.parent).every(t=>env.origin(p,t).result));
+ assert.deepEqual(Array.from(new Set(p.tools.map(t=>t.stage))).sort(),[0,1,2,3,4,5,6,7]);
+});
+test('preserva o tema e mantém hipóteses, medições e decisões de casos reais em aberto',()=>{
+ const q='Crie um projeto real sobre divergência de saldo no estoque',req=env.henryReportRequest(q,[]);
+ const p=env.buildHenryProject(req,[],null,q,'Ivan');
+ assert.equal(p.henryOrigin.kind,'draft');assert.match(p.title,/saldo/);assert.ok(p.steps.every(s=>!s.done));assert.equal(p.rates,undefined);
+ assert.ok(p.tools.filter(t=>t.type==='why').every(t=>t.verdict==='Em análise'));
+ const custom=env.buildHenryProject({kind:'example',topic:'Mancha no verniz do capô'},[],null,'Gere um exemplo','Ivan');
+ assert.match(custom.title,/verniz/);assert.doesNotMatch(custom.title,/etiqueta/i);
 });
