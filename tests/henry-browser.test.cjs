@@ -147,5 +147,29 @@ test('uma única aba mantém conversa, projeto e formulário no desktop e no cel
  await ask('Preciso fazer exatamente cinco porques?', 'Não é obrigatório');
  await ask('Quais fontes você usa?', 'Minha memória técnica');
  assert.ok(await chat.locator('a[href="https://www.lean.org/lexicon-terms/5-whys/"]').count()>0);
+ await close();
+ for(const type of ['fish','why','plan','isnot','check']){
+  await page.evaluate(type=>{const p=selected(),t=newTool(type,3);p.tools.push(t);toolId=t.id;stage=3;nav('tool')},type);
+  const example=page.locator('#view [data-tool-example="'+type+'"]');
+  const before=await page.evaluate(()=>JSON.stringify(selected()));
+  await example.locator('summary').click();
+  assert.match(await example.innerText(),/fictícios/);
+  assert.match(await example.innerText(),/arqueamento/);
+  assert.equal(await page.evaluate(()=>JSON.stringify(selected())),before);
+  if(type==='why'){
+   const draft=page.locator('[name="a0"]');await draft.fill('Hipótese real em rascunho');
+   await example.locator('summary').click();await example.locator('summary').click();
+   assert.equal(await draft.inputValue(),'Hipótese real em rascunho');
+   await draft.fill('');await draft.evaluate(el=>delete el.closest('form').dataset.dirty);
+  }else{
+   await page.locator('[data-a="editrow"]').last().click();
+   await page.locator('#modal [data-tool-example="'+type+'"] summary').click();
+   assert.equal(await page.locator('#modal input, #modal textarea').first().inputValue(),'');
+   await page.locator('#modal .closebtn').click();
+  }
+  await page.setViewportSize({width:320,height:690});
+  assert.ok(await example.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  await page.setViewportSize({width:1160,height:870});
+ }
  assert.deepEqual(errors,[]);
 });
