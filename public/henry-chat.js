@@ -8,12 +8,13 @@ function henryTab(){
 function ensureHenryDialog(){
  if($('#henry-chat'))return;
  const d=document.createElement('dialog');d.id='henry-chat';d.setAttribute('aria-labelledby','henry-title');
- d.innerHTML='<header class="henry-head"><img src="henry-blink.svg" alt=""><div><h2 id="henry-title">Henry 8D</h2><small>Engenharia da qualidade</small></div><button type="button" class="henry-close" aria-label="Fechar conversa">×</button></header>'+
+ d.innerHTML='<header class="henry-head"><img src="henry-blink.svg" alt=""><div><h2 id="henry-title">Henry 8D</h2><small>Engenharia da qualidade</small></div><div class="henry-head-actions"><button type="button" class="btn" id="henry-new" title="Limpar a tela e começar outra conversa">＋ Nova conversa</button><button type="button" class="henry-close" aria-label="Fechar conversa">×</button></div></header>'+
  '<section class="henry-settings"><div class="henry-settings-row"><label class="henry-context"><span class="henry-context-label">Contexto</span><select id="henry-scope" aria-label="Contexto da conversa"></select></label><button class="henry-mode" type="button" aria-controls="henry-setup"></button></div><div class="henry-setup" id="henry-setup" hidden><p id="henry-setup-text"></p><button type="button" class="btn" id="henry-load">Baixar IA local · cerca de 550 MB</button></div></section>'+
  '<div class="henry-log" id="henry-log" role="log" aria-label="Histórico da conversa" aria-live="polite" aria-relevant="additions"></div>'+
  '<form class="henry-compose" id="henry-compose"><div class="henry-inputbar"><textarea id="henry-input" maxlength="6000" rows="1" aria-label="Mensagem para Henry" placeholder="Escreva para o Henry…" required></textarea><button class="henry-send" type="submit" aria-label="Enviar mensagem">'+ico('go',20)+'</button></div><div class="henry-meta"><span id="henry-status" role="status"></span><span class="henry-shortcut">Shift + Enter para nova linha</span></div></form>';
  document.body.append(d);
  $('.henry-close').onclick=()=>d.close();
+ $('#henry-new').onclick=()=>{const t=henryView.thread;if(!t||t.pending||t.creation||t.loading||t.denied)return;if(!confirm('Começar uma nova conversa? O histórico anterior ficará guardado e o projeto não será alterado.'))return;t.cutoff=stamp();try{localStorage.setItem('8indo.henry.cutoff.'+t.key,t.cutoff)}catch{}t.showArchive=false;t.draft='';henryView.invitation='';$('#henry-input').value='';$('#henry-input').style.height='auto';drawHenry(t,'bottom');$('#henry-input').focus()};
  d.addEventListener('close',()=>{
   if(henryView.thread)henryView.thread.draft=$('#henry-input').value;
   henryView.unsubscribe?.();henryView.unsubscribe=null;henryView.thread=null;henryView.invitation='';
@@ -37,6 +38,7 @@ function ensureHenryDialog(){
   const suggestion=e.target.closest('[data-henry-suggest]');
   if(suggestion){$('#henry-input').value=suggestion.dataset.henrySuggest;void sendHenry();return}
   const t=henryView.thread;if(!t)return;
+  if(e.target.closest('[data-henry-archive]')){t.showArchive=!t.showArchive;drawHenry(t,'bottom');return}
   const created=e.target.closest('[data-henry-project]');
   if(created){void openCreatedHenryProject(t,created.dataset.henryProject,created.dataset.destination).catch(err=>{t.error=err.message;drawHenry(t)});return}
   if(e.target.closest('[data-henry-create]')){void commitHenryCreation(t,$('#henry-log [data-henry-company]')?.value);return}
@@ -57,16 +59,17 @@ function getHenryThread(project){
  if(!henryThreads.has(key)){
   const t={scope,key,project,turns:project?.chats||[],confirmed:new Map(),outbox:new Map(),draft:'',limit:50,loading:true,pending:null,error:''};
   try{for(const turn of JSON.parse(sessionStorage.getItem('8indo.henry.unsent.'+key)||'[]'))if(turn.id&&turn.q&&turn.text)t.outbox.set(turn.id,{turn,state:'retry'})}catch{}
+  try{t.cutoff=localStorage.getItem('8indo.henry.cutoff.'+key)||''}catch{}t.showArchive=false;
   t.creation=restoreHenryCreation(t);henryThreads.set(key,t);
  }
  return henryThreads.get(key);
 }
-function henryTimeline(t){
+function henryTimeline(t,includeArchive=false){
  const rows=new Map();
  t.turns.forEach((turn,n)=>{if(typeof turn.q==='string'&&typeof turn.text==='string')rows.set(turn.id||'old-'+n,turn)});
  for(const [id,turn] of t.confirmed)rows.set(id,turn);
  for(const [id,item] of t.outbox)rows.set(id,item.turn);
- return [...rows.values()].sort((a,b)=>String(a.at||'').localeCompare(String(b.at||''))||String(a.id||'').localeCompare(String(b.id||'')));
+ return [...rows.values()].filter(turn=>includeArchive||!t.cutoff||String(turn.at||'')>t.cutoff).sort((a,b)=>String(a.at||'').localeCompare(String(b.at||''))||String(a.id||'').localeCompare(String(b.id||'')));
 }
 function updateHenryModelUI(){
  if(!$('#henry-chat')?.open)return;
@@ -80,6 +83,7 @@ function updateHenryModelUI(){
 function updateHenryStatus(){
  const t=henryView.thread;if(!t||!$('#henry-chat')?.open)return;
  $('#henry-status').textContent=t.error||(t.pending?'Henry está analisando…':t.loading?'Carregando histórico…':t.scope.project?'Projeto · conversa compartilhada com a equipe':'Pessoal · salva neste navegador');
+ $('#henry-new').disabled=!!t.pending||!!t.creation||t.loading||t.denied;
  $('.henry-send').disabled=!!t.pending||!!t.creation||t.denied||!$('#henry-input').value.trim();
 }
 function henrySources(turn){
@@ -97,10 +101,11 @@ function henryBubble(text,who,mine=false,extra=''){
 function drawHenry(t,scroll='keep'){
  if(henryView.thread!==t||!$('#henry-chat')?.open)return;
  const log=$('#henry-log'),oldHeight=log.scrollHeight,oldTop=log.scrollTop,bottom=oldHeight-oldTop-log.clientHeight<85;
- const turns=henryTimeline(t);
- let html=turns.length>t.limit?'<button type="button" class="henry-older" data-henry-older>Ver mensagens anteriores</button>':'';
+ const turns=henryTimeline(t,t.showArchive);
+ let html=t.cutoff?'<button type="button" class="henry-older" data-henry-archive>'+ (t.showArchive?'Ocultar histórico anterior':'Ver histórico anterior')+'</button>':'';
+ html+=turns.length>t.limit?'<button type="button" class="henry-older" data-henry-older>Ver mensagens anteriores</button>':'';
  if(!turns.length&&!t.pending&&!t.creation&&!henryView.invitation&&!t.denied){
-  const prompts=t.project?['Revisar meu relatório','Qual é o próximo passo?','Buscar um caso semelhante']:['Por onde começo um 8D?','Qual a diferença entre D5 e D6?'];prompts.push('Gerar um exemplo completo de 8D');
+  const prompts=t.project?['Revisar meu relatório','Qual é o próximo passo?','Buscar um caso semelhante']:['Por onde começo um 8D?','Qual a diferença entre D5 e D6?'];prompts.push('Gerar um exemplo completo de 8D sobre arqueamento de embalagens vazias');
   html+='<div class="henry-empty"><h3>'+esc(t.project?'Qual ponto do projeto vamos investigar?':'O que você quer investigar?')+'</h3><div class="henry-suggestions">'+prompts.map(q=>'<button type="button" data-henry-suggest="'+attr(q)+'">'+esc(q)+'</button>').join('')+'</div></div>';
  }
  for(const turn of turns.slice(-t.limit)){
