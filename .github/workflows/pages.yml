@@ -27,7 +27,7 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/8indo-firebase-qa" --no-audit --no-fund --ignore-scripts firebase@10.14.1 @firebase/rules-unit-testing@3.0.4 firebase-tools@13.35.1
           "$NODE_PATH/.bin/firebase" emulators:exec --only database --project demo-8indo 'node --test tests/firebase-projects.test.cjs'
-      - name: Validar a conversa e o guia 8D no Chrome em desktop e celular
+      - name: Validar formulários, conversa e guia 8D no Chrome em desktop e celular
         env:
           NODE_PATH: ${{ runner.temp }}/henry-qa/node_modules
         run: |

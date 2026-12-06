@@ -92,7 +92,9 @@ test('uma única aba mantém conversa, projeto e formulário no desktop e no cel
  async function ask(q,expected,mobile=false){
   await chat.locator('#henry-input').fill(q);
   if(mobile)await chat.locator('.henry-send').click();else await chat.locator('#henry-input').press('Enter');
-  await chat.locator('.henry-line:not(.mine) .henry-bubble').filter({hasText:expected}).last().waitFor();
+  const question=chat.locator('.henry-line.mine').filter({has:page.getByText(q,{exact:true})}).last();
+  const reply=question.locator('xpath=following-sibling::*[1]').locator('.henry-bubble');
+  await reply.filter({hasText:expected}).waitFor();
  }
  await top.click();assert.equal(await top.count(),1);assert.equal(await page.locator('dialog[open]').count(),1);
  await ask('Recebemos 8 caixas rasgadas em 200','40.000 PPM');
