@@ -75,7 +75,7 @@ function lessonById(id){
  return henryLessons.find(l=>l.id===id);
 }
 function lessonText(q){
- return norm(q).trim().replace(/^(?:(?:oi|ola|bom dia|boa tarde|boa noite)[, !]+)?(?:henr[yi](?:\s*8\s*d)?\b[ ,:!?.-]*)/,'')
+ return norm(henryInterpret(q).text).trim().replace(/^(?:(?:oi|ola|bom dia|boa tarde|boa noite)[, !]+)?(?:henr[yi](?:\s*8\s*d)?\b[ ,:!?.-]*)/,'')
   .replace(/\boq(?:ue)?\b|\bo\s+q\b/g,'o que').replace(/\bpq\b/g,'por que').replace(/\bvc\b/g,'voce').replace(/\beh\b/g,'e').replace(/\boque\b/g,'o que')
   .replace(/[\u2010-\u2015]/g,'-').replace(/\s+/g,' ').trim();
 }

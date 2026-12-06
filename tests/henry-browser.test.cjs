@@ -141,5 +141,11 @@ test('uma única aba mantém conversa, projeto e formulário no desktop e no cel
  await chat.getByRole('button',{name:'Abrir projeto'}).last().click();await page.locator('#view form[data-form="stage"]').waitFor();
  assert.match(await page.locator('#side').innerText(),/Segunda empresa/);
  assert.equal(await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('qa.created.qa-two.')).length),1);
+ await top.click();
+ await ask('oq eh ishicawa?', 'Ishikawa');
+ await ask('me da um exemplo', 'hipóteses');
+ await ask('Preciso fazer exatamente cinco porques?', 'Não é obrigatório');
+ await ask('Quais fontes você usa?', 'Minha memória técnica');
+ assert.ok(await chat.locator('a[href="https://www.lean.org/lexicon-terms/5-whys/"]').count()>0);
  assert.deepEqual(errors,[]);
 });

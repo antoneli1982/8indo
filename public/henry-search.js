@@ -11,6 +11,7 @@ const henryReferences=[
  {key:'capability',match:/capabilidade|capacidade do processo|\bcpk?\b/,title:'NIST · Capacidade do processo',url:'https://www.itl.nist.gov/div898/handbook/pmc/section1/pmc16.htm',term:'Capacidade do processo',
   answer:'Cp compara a largura da especificação com a dispersão do processo. Cpk também considera a distância da média até o limite mais próximo. Um Cp alto com Cpk menor pode indicar um processo deslocado. Verifique estabilidade, adequação do modelo de distribuição e confiabilidade da medição antes de interpretar os índices.'}
 ];
+henryReferences.push(...henryMemorySources);
 const qualityGlossary=[
  [/\bpdca\b|ciclo de deming/, 'PDCA', 'PDCA organiza a melhoria em planejar, executar, verificar e agir. No 8D, você pode usar esse ciclo para testar uma ação em D5, observar o desempenho em D6 e padronizar a mudança em D7.'],
  [/\bcep\b|controle estatistico|carta de controle/, 'Controle estatístico de processos', 'Use uma carta de controle para acompanhar o indicador no tempo e investigar sinais de mudança. Separe os limites de controle, estimados do processo, dos limites de especificação do produto. Em D6, registre se a condição mudou depois da implantação e se a observação cobre os turnos relevantes.'],
@@ -47,7 +48,7 @@ function henryInvestigateReply(q,cx){
  return intro+'Vou usar essa observação na investigação'+(prior?' sobre “'+prior+'”':'')+'. Qual registro permite conferir o que aconteceu, por exemplo a identificação do lote, um apontamento do posto ou uma medição?';
 }
 function henryQuestionContext(q,turns){
- const n=norm(q).trim(),last=turns.at(-1);
+ const n=lessonText(q),last=turns.at(-1);
  const correction=/^(na verdade|corrigindo|corrigindo o dado|eu quis dizer|correcao)/.test(n);
  const follow=!!last&&(/^(e\b|entao\b|nesse caso|neste caso|com esses|com esses dados|disso|por que\??$|por que isso|como assim|continue|detalhe|mais detalhes|resum[ae]|simplifi|de um exemplo|me d[ae] um exemplo|da um exemplo|um exemplo|pode dar um exemplo|exemplifi|pode explicar|mostre um exemplo|como (testo|verifico|comprovo|aplico) (isso|essa|esse)|(?:qual (o |e o )?)?proximo passo)/.test(n)||correction||henryFieldReply(q,last));
  const prior=last?.topic||last?.q||'';
@@ -155,7 +156,7 @@ function followUpExample(subject){
  if(/d5|d6|piloto|validacao|eficacia/.test(q))return 'Exemplo: no piloto, apresente uma etiqueta de outra ordem e registre se o bloqueio impede a liberação. Na produção, acompanhe quantas trocas de ordem ocorreram, em quais turnos e quantas caixas divergentes chegaram à conferência. O primeiro teste verifica o mecanismo; o segundo mede o efeito na rotina.';
  return '';
 }
-function groundHenry(q,turns,p,i,invitation='',author=''){
+function groundHenryCore(q,turns,p,i,invitation='',author=''){
  const lesson=teachHenry(q,turns,p);if(lesson)return lesson;
  if(!/\b(?:calcule|calcular|em ppm|qual (?:e )?a (?:taxa|porcentagem))\b/.test(lessonText(q))&&(!henryCounts(q)||/como analista|o que (?:acha|voce acha|pode ser)|como (?:investig|test)/.test(lessonText(q)))){
   const analysis=hearingHenry(q,turns,p,author);if(analysis)return analysis;
@@ -312,4 +313,26 @@ async function henryPublicLookup(term){
   const result={id:page.pageid,title:page.title,extract:page.extract.slice(0,720)};
   henryWebCache.set(key,{saved:Date.now(),page:result});return result;
  }catch{return null}finally{clearTimeout(timer)}
+}
+
+function groundHenry(q,turns,p,i,invitation='',author=''){
+ const interpretation=henryInterpret(q),query=interpretation.text;
+ const memory=henryRecall(query,turns);
+ if(/(?:quais|mostrar|mostre|consultar|ver|o que).*(?:fontes|artigos|memoria tecnica|aprendeu)|base de conhecimento/.test(lessonText(query))){
+  return {text:'Minha memória técnica reúne notas revisadas de ASQ, Lean Enterprise Institute e NIST sobre 8D, contenção, causas, Ishikawa, porquês, evidências e capacidade do processo. As notas ficam salvas com a ferramenta e são consultadas nas próximas conversas. Revisão: 06/12/2026.\n\nIsso não altera os pesos do modelo de IA. Relatos da equipe continuam sendo relatos do projeto, sem virar conhecimento comprovado. Novos artigos precisam ser incorporados e revisados antes de entrar nessa base.',topic:'Memória técnica',refs:[],sourceKeys:['8d','fish','asq-whys','lei-whys','lei-facts','capability'],caseHits:[],found:true,exact:true,publicTerm:'',knowledge:[],interpretation};
+ }
+ const parts=query.split(/\?\s*/).map(x=>x.trim()).filter(Boolean);
+ if(parts.length>1&&parts.length<=3&&parts.every(x=>/^(?:e )?(?:o que|como|qual|para que|explique)/.test(lessonText(x))&&namedLessons(lessonText(x)).length)){
+  const answers=parts.map(x=>groundHenry(x,turns,p,i,invitation,author));
+  return {...answers[0],text:answers.map((a,j)=>parts[j]+'?\n'+a.text).join('\n\n'),topic:answers.map(a=>a.topic).join(' / '),sourceKeys:[...new Set(answers.flatMap(a=>a.sourceKeys))],interpretation,knowledge:answers.flatMap(a=>a.knowledge||[])};
+ }
+ const result=henryMemoryAnswer(query,memory)||groundHenryCore(query,turns,p,i,invitation,author);
+ result.interpretation=interpretation;
+ result.knowledge=memory.map(c=>({id:c.id,summary:c.summary,example:c.example,source:c.source,reviewed:c.reviewed,version:c.version}));
+ // Context for the optional model is not automatically claimed as a cited answer.
+ if(/aprofund|detalh|tecnic|fontes|referencias|artigos/.test(lessonText(query))&&memory.length&&result.dialogue?.kind==='lesson'){
+  result.text+='\n\nPara aprofundar: '+memory[0].summary;
+  result.sourceKeys=[...new Set([...result.sourceKeys,memory[0].source])];
+ }
+ return result;
 }

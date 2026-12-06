@@ -77,7 +77,7 @@ function updateHenryModelUI(){
  const label=henryModel.native?'IA do navegador':state==='ready'?'IA no aparelho':state==='loading'?(henryModel.progress==null?'Preparando IA…':'Baixando IA · '+henryModel.progress+'%'):'Base 8D · ativar IA';
  $('.henry-mode').textContent=label+' ▾';$('.henry-mode').setAttribute('aria-expanded',String(henryView.menu));
  $('#henry-setup').hidden=!henryView.menu;
- $('#henry-setup-text').textContent=henryModel.message||(state==='ready'||henryModel.native?'O modelo usa a conversa e as referências encontradas no aparelho.':state==='loading'?'Você pode continuar conversando durante o carregamento.':'Henry consulta o método e os '+(window.CASES||[]).length+' casos do dossiê. O modelo opcional redige respostas no aparelho. Para uma busca externa, escreva “pesquise na internet: termo técnico”.');
+ $('#henry-setup-text').textContent=henryModel.message||(state==='ready'||henryModel.native?'O modelo usa a conversa e as referências encontradas no aparelho.':state==='loading'?'Você pode continuar conversando durante o carregamento.':'Henry consulta o método, os '+(window.CASES||[]).length+' casos e '+henryMemory.length+' notas técnicas salvas de ASQ, Lean Enterprise Institute e NIST. Revisão: 06/12/2026. Pergunte “Quais fontes você usa?” para consultar as referências. O modelo opcional redige respostas no aparelho.');
  $('#henry-load').hidden=state!=='base'||henryModel.native||!window.Worker||!window.WebAssembly;
 }
 function updateHenryStatus(){
@@ -177,7 +177,9 @@ async function sendHenry(){
  const invitation=henryView.invitation,author=operator.login,id=firebase.database().ref().push().key,at=stamp();
  t.pending={q,author,invitation};henryView.invitation='';t.error='';input.value='';input.style.height='auto';t.draft='';drawHenry(t,'bottom');
  try{
-  const request=henryReportRequest(q,history);
+  // Yield once so the pending state can paint; no artificial thinking timer.
+  await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+  const request=henryReportRequest(henryInterpret(q).text,history);
   if(request){
    const turn={id,at,q,author,topic:'Relatório 8D',dialogue:{kind:'report'},text:'',engine:'Henry 8D',refs:[]};
    if(p)turn.stage=i;if(invitation)turn.invitation=invitation;

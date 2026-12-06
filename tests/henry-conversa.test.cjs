@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const root = path.join(__dirname, '..', 'public');
-const files = ['casos','model','advisor','criterios8d','henry','henry-situacoes','henry-conceitos','henry-equipe','henry-projeto','henry-search','henry-model'];
+const files = ['casos','model','advisor','criterios8d','henry','henry-situacoes','henry-conceitos','henry-equipe','henry-projeto','henry-memoria','henry-search','henry-model'];
 const env = vm.createContext({ window: {}, btoa, atob });
 for (const file of files) vm.runInContext(fs.readFileSync(path.join(root,file+'.js'),'utf8'), env, {filename:file+'.js'});
 const {groundHenry,makeSamples,henryMessages,henrySupportedDraft} = env;
@@ -150,4 +150,36 @@ test('o modo de falha orienta o projeto mesmo quando o nome do produto sugere ou
  assert.match(weld.steps[3].values[0],/eletrodo/);
  const response=groundHenry('Estamos recebendo caixas amassadas. O que pode ser?',[],null,3);
  assert.match(response.text,/embalagem no recebimento|mesma embalagem/);
+});
+
+
+test('interpreta erros técnicos e abreviações sem modificar números, códigos ou negações',()=>{
+ for(const [q,expected] of [
+  ['oq eh ishicawa?',/Ishikawa/],['me esplica contensao',/Contenção/],
+  ['o que e eficassia?',/Eficácia/],['OQUE É ISHIKAWA?',/Ishikawa/],
+  ['Me explica o ishikawaa',/Ishikawa/]
+ ])assert.match(talk([q])[0].text,expected,q);
+ const parsed=env.henryInterpret('Não houve falha em 04C.103600.A. Foram 4 de 200, torque 12,5. OD XYZ');
+ assert.equal(parsed.text,parsed.original);
+ assert.match(env.henryInterpret('arqueamnto').text,/arqueamento/);
+ assert.equal(env.henryInterpret('ABC-embalagme').text,'ABC-embalagme');
+});
+test('consulta memória revisada e responde à dúvida específica',()=>{
+ const why=talk(['Preciso fazer exatamente cinco porques?'])[0];
+ assert.match(why.text,/Não é obrigatório/);assert.ok(why.sourceKeys.includes('lei-whys'));
+ const fish=talk(['Ishicawa comprova a causa?'])[0];
+ assert.match(fish.text,/hipóteses/);assert.ok(fish.sourceKeys.includes('fish'));
+ const facts=talk(['Qual a diferença entre hipotese e evidencia?'])[0];
+ assert.match(facts.text,/fatos verificáveis/);assert.ok(facts.sourceKeys.includes('lei-facts'));
+ assert.match(talk(['Quais artigos estão na sua memoria tecnica?'])[0].text,/não altera os pesos/);
+ assert.equal(env.henryRecall('qual a previsão do tempo?',[]).length,0);
+ assert.ok(why.knowledge.every(c=>c.reviewed==='2026-12-06'&&c.version));
+});
+test('mantém o assunto após erro de escrita e atende duas perguntas',()=>{
+ const follow=talk(['oq eh ishicawa?','me da um exemplo']).at(-1);
+ assert.match(follow.text,/hipóteses/);
+ const multi=talk(['O que é contenção? Qual a diferença entre D5 e D6?'])[0];
+ assert.match(multi.text,/Contenção/);assert.match(multi.text,/D5/);assert.match(multi.text,/D6/);
+ const unrelated=talk(['oq eh ishicawa?','O que é PPM?']).at(-1);
+ assert.match(unrelated.text,/milhão/);assert.doesNotMatch(unrelated.text,/Ishikawa/);
 });
