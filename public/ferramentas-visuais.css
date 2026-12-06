@@ -40,19 +40,27 @@
 .fish-figure { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: var(--card); }
 .fish-board { position: relative; isolation: isolate; overflow: hidden; background: radial-gradient(ellipse at 32% 15%, #325365 0, #1b3545 38%, #122a38 70%, #0c202d 100%); }
 .fish-board::before { position: absolute; content: ""; inset: 26% -18% -24%; z-index: -1; pointer-events: none; transform: perspective(560px) rotateX(47deg); background-image: linear-gradient(#93c2ce14 1px, transparent 1px), linear-gradient(90deg, #93c2ce14 1px, transparent 1px); background-size: 29px 29px; mask-image: linear-gradient(transparent, #000 42%); }
-.fish-projection { position: relative; width: 100%; max-width: 1150px; margin-inline: auto; aspect-ratio: 860 / 278; }
+.fish-projection { position: relative; display: grid; grid-template-columns: 1.22% repeat(3, minmax(0, 24.54%)) 1fr; grid-template-rows: auto auto auto; width: 100%; max-width: 1150px; margin-inline: auto; padding-block: 16px; }
 .fish-defs { position: absolute; width: 0; height: 0; pointer-events: none; }
-.fish-wide, .fish-tall { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
-.fish-tall { display: none; }
+.fish-wide { grid-area: 2 / 1 / 3 / -1; display: block; align-self: center; width: 100%; height: auto; }
+.fish-tall, .fish-joint { display: none; }
 .fish-hit { cursor: pointer; pointer-events: stroke; }
-.fish-plate { position: absolute; left: var(--fish-x); width: min(20%, 151px); transform: translateX(-50%); display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 8px; min-height: 35px; line-height: 1.12; border: 1px solid #7795a8; border-radius: 8px; background: linear-gradient(155deg, #324e60, #20394b); color: #f2f7fb; text-align: left; font: 620 clamp(.72rem, 1.5cqw, .86rem)/1.15 Montserrat, "Segoe UI", sans-serif; box-shadow: inset 0 1px 0 #bad8e033, 0 3px 7px #06161f4d; }
-.fish-upper { top: 7%; } .fish-lower { bottom: 7%; }
+.fish-family { grid-column: var(--fish-column); display: flex; flex-direction: column; min-width: 0; margin-inline: clamp(5px, .95cqw, 12px); }
+.fish-upper { grid-row: 1; } .fish-lower { grid-row: 3; }
+.fish-upper::after, .fish-lower::before { content: ""; align-self: center; min-height: 5px; border-left: 1px solid #91b9c478; }
+.fish-upper::after { flex: 1; }
+.fish-plate { display: flex; align-items: center; justify-content: space-between; gap: 6px; width: 100%; padding: 6px 9px; min-height: 35px; border: 1px solid #7795a8; border-radius: 8px; background: linear-gradient(155deg, #324e60, #20394b); color: #f2f7fb; text-align: left; font: 620 clamp(.78rem, 1.5cqw, .88rem)/1.18 Montserrat, "Segoe UI", sans-serif; box-shadow: inset 0 1px 0 #bad8e033, 0 3px 7px #06161f4d; }
 .fish-plate b { display: inline-grid; align-items: center; justify-content: center; flex: none; min-width: 20px; min-height: 20px; padding: 1px 4px; border: 1px solid #7193a3; border-radius: 5px; color: #cef1ee; background: #152e3b; font-size: .71rem; font-variant-numeric: tabular-nums; }
+.fish-hypotheses { margin: 0; padding: 5px 5px 5px 1.32rem; list-style: disc outside; color: #ecf6f8; font-size: .84rem; line-height: 1.45; text-align: left; }
+.fish-hypotheses li { padding-left: 1px; overflow-wrap: anywhere; white-space: pre-line; }
+.fish-hypotheses li + li { margin-top: .28em; }
+.fish-hypotheses li::marker { color: #85dace; }
+.fish-other { margin: 0 16px 14px; color: #ecf6f8; font-size: .86rem; }
 button.fish-plate:hover, .fish-plate.is-selected { border-color: #80edda; background: linear-gradient(135deg, #1f5a60, #1c414e); }
 .fish-plate.is-selected { box-shadow: inset 3px 0 0 #82eddb, 0 0 0 1px #82eddb; }
 .fish-plate.is-selected b { background: #b3f0e2; color: #113f3d; border-color: #b3f0e2; }
 button.fish-plate:focus-visible { outline: 3px solid white; outline-offset: 2px; }
-.fish-out { position: absolute; left: 89%; top: 67%; transform: translateX(-50%); color: #cde9ec; font-size: .73rem; font-weight: 650; letter-spacing: .035em; }
+.fish-out { grid-area: 2 / 5; align-self: end; justify-self: center; margin-bottom: 2cqw; color: #cde9ec; font-size: .73rem; font-weight: 650; letter-spacing: .035em; pointer-events: none; }
 .fish-figure figcaption { padding: 12px 15px; border-top: 1px solid var(--border); }
 .fish-figure figcaption > span { display: flex; align-items: center; gap: 6px; color: var(--teal); font-size: .75rem; font-weight: 700; }
 .fish-figure figcaption strong { display: block; margin-top: 3px; overflow-wrap: anywhere; white-space: pre-line; font-size: .92rem; line-height: 1.4; }
@@ -60,12 +68,16 @@ button.fish-plate:focus-visible { outline: 3px solid white; outline-offset: 2px;
 .fish-list-head h3 { font-size: .98rem; }
 .reportsec .fish-figure { margin-top: 10px; margin-bottom: 10px; }
 @container (max-width: 610px) {
-  .fish-projection { width: min(100%, 370px); aspect-ratio: 320 / 360; }
-  .fish-wide { display: none; } .fish-tall { display: block; }
-  .fish-plate { width: 32.5%; top: var(--fish-y); bottom: auto; transform: translateY(-50%); min-height: 44px; padding: 5px; font-size: .74rem; }
-  .fish-upper { left: auto; right: 1.5%; } .fish-lower { left: 1.5%; }
-  .fish-plate b { min-width: 18px; min-height: 19px; padding: 0 2px; }
-  .fish-out { left: 65%; top: 86%; transform: none; }
+  .fish-projection { grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: 37px repeat(6, auto) 65px; padding: 5px 12px 7px 5px; }
+  .fish-wide, .fish-upper::after, .fish-lower::before { display: none; }
+  .fish-tall { grid-area: 1 / 1 / 9 / 2; display: flex; flex-direction: column; pointer-events: none; }
+  .fish-tall svg { display: block; flex: none; width: 56px; }
+  .fish-axis { flex: 1; width: 10px; margin-left: 22px; background: linear-gradient(90deg,#3b5968,#a1c1cd 25%,#e4f3f6 38%,#6c8f9e 63%,#2c495a 93%); }
+  .fish-family { position: relative; grid-column: 2; grid-row: var(--fish-row); margin: 0; padding-bottom: 8px; }
+  .fish-plate { min-height: 44px; }
+  .fish-joint { display: block; position: absolute; width: 56px; height: auto; left: -56px; top: 0; }
+  .fish-joint[data-a] { cursor: pointer; }
+  .fish-out { grid-area: 8 / 2; align-self: center; justify-self: start; margin: 0; }
 }
 @media print {
   @page plan5w2h { size: A4 landscape; margin: 12mm; }
@@ -86,13 +98,17 @@ button.fish-plate:focus-visible { outline: 3px solid white; outline-offset: 2px;
   #print .plan-table tr { break-inside: avoid; }
   #print .plan-edit, #print .plan-scroll-help { display: none; }
   #print .research:has(.plan-sheet) { padding: 2mm 0; border: 0; break-inside: auto; }
-  #print .fish-figure { break-inside: avoid; }
+  #print .research:has(.fish-figure), #print .fish-figure, #print .fish-board { break-inside: auto; overflow: visible; }
   #print .fish-board { background: #f2f5f6; print-color-adjust: exact; }
-  #print .fish-board::before, #print .fish-cast, #print .fish-tall { display: none; }
-  #print .fish-projection { width: 100%; max-width: 100%; aspect-ratio: 860 / 278; background: transparent; }
+  #print .fish-board::before, #print .fish-cast, #print .fish-tall, #print .fish-joint { display: none; }
+  #print .fish-projection { max-width: none; padding-block: 2mm; background: transparent; }
   #print .fish-wide { display: block; background: transparent; }
-  #print .fish-plate { min-height: 0; border-color: #9dabb4; color: #152c3b; background: #fff; box-shadow: none; font-size: 8pt; }
+  #print .fish-family { display: block; margin-inline: 1.4mm; }
+  #print .fish-upper::after, #print .fish-lower::before { display: none; }
+  #print .fish-plate { min-height: 0; border-color: #9dabb4; color: #152c3b; background: #fff; box-shadow: none; font-size: 8pt; break-after: avoid; }
   #print .fish-plate b { color: #183b4a; background: #edf2f5; }
+  #print .fish-hypotheses { padding: 1mm 0 1mm 3.5mm; color: #172a36; font: 8.5pt/1.35 Arial, sans-serif; }
+  #print .fish-hypotheses li::marker { color: #365d60; }
   #print .fish-out { color: #284657; background: transparent; }
   #print .fish-figure figcaption { padding: 2mm; }
 }

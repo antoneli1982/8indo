@@ -11,7 +11,7 @@ function fishDiagram(t, p, interactive = false) {
     const x = 116 + (i % 3) * 211;
     const upper = i < 3;
     return {name, x, y: upper ? 66 : 212, rootX: x + (upper ? 88 : 105), rootY: upper ? 133 : 145,
-      upper, count: t.rows.filter(row => row.family === name).length, selected: active === name};
+      upper, rows: t.rows.filter(row => row.family === name), selected: active === name};
   });
 
   function shaft(branch) {
@@ -70,29 +70,41 @@ function fishDiagram(t, p, interactive = false) {
   const hits = interactive ? draw.map(b =>
     `<path d="M${b.rootX} ${b.rootY} L${b.x} ${b.y}" fill="none" stroke="transparent" stroke-width="26" class="fish-hit" data-a="fishFamily" data-v="${attr(b.name)}"/>`
   ).join('') : '';
-  function projection(compact) {
-    const transform = compact ? 'matrix(0 .4 -.7 0 257 14)' : 'translate(0 0)';
-    return `<svg aria-hidden="true" focusable="false" class="${compact ? 'fish-tall' : 'fish-wide'}" viewBox="${compact ? '0 0 320 360' : '0 0 860 278'}">
-      <g transform="${transform}">
-        <g class="fish-cast" transform="translate(3 10)" opacity=".37" filter="${material('shadow')}"><path d="M35 148 L804 143" stroke="#03131f" stroke-width="22"/>${draw.map(b=>`<path d="M${b.rootX} ${b.rootY}L${b.x} ${b.y}" stroke="#03131f" stroke-width="9"/>`).join('')}</g>
-        <use href="#${id}-assembly"/>
-        ${hits}
-      </g></svg>`;
-  }
-  const plates = draw.map(b => {
-    const classes = `fish-plate ${b.upper ? 'fish-upper' : 'fish-lower'}${b.selected ? ' is-selected' : ''}`;
-    const style = `--fish-x:${b.x/860*100}%;--fish-y:${(14+b.x*.4)/360*100}%`;
-    const contents = `<span>${esc(b.name)}</span><b>${b.count}</b>`;
-    const label = `${b.name}, ${b.count} ${b.count === 1 ? 'hipótese' : 'hipóteses'}`;
-    return interactive
-      ? `<button type="button" class="${classes}" style="${style}" data-a="fishFamily" data-v="${attr(b.name)}" aria-label="${attr(label)}" aria-pressed="${b.selected}">${contents}</button>`
-      : `<span class="${classes}" style="${style}" aria-label="${attr(label)}">${contents}</span>`;
+  const wide = `<svg aria-hidden="true" focusable="false" class="fish-wide" viewBox="0 60 860 158">
+    <g class="fish-cast" transform="translate(3 10)" opacity=".37" filter="${material('shadow')}"><path d="M35 148 L804 143" stroke="#03131f" stroke-width="22"/>${draw.map(b=>`<path d="M${b.rootX} ${b.rootY}L${b.x} ${b.y}" stroke="#03131f" stroke-width="9"/>`).join('')}</g>
+    <use href="#${id}-assembly"/>${hits}</svg>`;
+
+  // The spine grows with the text on phones. Its ends and joints keep their proportions.
+  const tall = `<div class="fish-tall" aria-hidden="true">
+    <svg viewBox="0 0 56 37" focusable="false"><use href="#${id}-assembly" transform="matrix(0 .62 -.62 0 114 -9)"/></svg>
+    <span class="fish-axis"></span>
+    <svg viewBox="0 0 56 65" focusable="false"><use href="#${id}-assembly" transform="matrix(0 .4 -.56 0 105 -267)"/></svg>
+  </div>`;
+  const joint = {rootX:38, rootY:52, x:77, y:31, upper:true};
+  const joints = [false, true].map(selected => `<g id="${id}-joint-${selected}">
+    ${shaft({...joint, selected})}${pivot(joint.rootX, joint.rootY)}</g>`).join('');
+
+  const families = draw.map((b, i) => {
+    const count = b.rows.length;
+    const nameId = `${id}-family-${i}`;
+    const contents = `<span id="${nameId}">${esc(b.name)}</span><b>${count}</b>`;
+    const label = `${b.name}, ${count} ${count === 1 ? 'hipótese' : 'hipóteses'}`;
+    const action = interactive ? `data-a="fishFamily" data-v="${attr(b.name)}"` : '';
+    const plate = interactive
+      ? `<button type="button" class="fish-plate${b.selected ? ' is-selected' : ''}" ${action} aria-label="${attr(label)}" aria-pressed="${b.selected}">${contents}</button>`
+      : `<span class="fish-plate">${contents}</span>`;
+    const list = count ? `<ul class="fish-hypotheses" aria-labelledby="${nameId}">${b.rows.map(row=>`<li>${esc(row.label)}</li>`).join('')}</ul>` : '';
+    return `<div class="fish-family ${b.upper ? 'fish-upper' : 'fish-lower'}" style="--fish-column:${i%3+2};--fish-row:${i+2}">
+      <svg class="fish-joint" aria-hidden="true" focusable="false" viewBox="0 0 80 66" ${action}><use href="#${id}-joint-${b.selected}"/></svg>
+      ${plate}${list}</div>`;
   }).join('');
+  const other = t.rows.filter(row=>!FAMILIES.includes(row.family));
+  const otherList = other.length ? `<div class="fish-other"><strong>Outras hipóteses</strong><ul class="fish-hypotheses">${other.map(row=>`<li>${row.family ? esc(row.family)+' · ' : ''}${esc(row.label)}</li>`).join('')}</ul></div>` : '';
   return `<figure class="fish-figure" aria-label="${attr('Diagrama de Ishikawa de '+t.title)}">
     <div class="fish-board"><div class="fish-projection">
-      <svg class="fish-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>${gradients}${core}</defs></svg>
-      ${projection(false)}${projection(true)}${plates}<span class="fish-out" aria-hidden="true">Efeito</span>
-    </div></div>
+      <svg class="fish-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>${gradients}${core}${joints}</defs></svg>
+      ${wide}${tall}${families}<span class="fish-out" aria-hidden="true">Efeito</span>
+    </div>${otherList}</div>
     <figcaption><span>${ico('target', 15)}Efeito investigado</span><strong>${esc(effect)}</strong></figcaption>
   </figure>`;
 }

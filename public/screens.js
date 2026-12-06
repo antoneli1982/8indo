@@ -40,14 +40,15 @@ function toolReport(t, p) {
   let details;
   if (t.type === 'plan') {
     details = planMatrix(t.rows, t.title);
+  } else if (t.type === 'fish') {
+    details = fishDiagram(t, p) + (t.rows.length ? '' : '<p>Sem registros.</p>');
   } else if (t.type === 'why') {
     details = `<p>Trilha: ${esc(t.track)}</p>` + t.answers.map((v,i) => v ? `<p>${i+1}. ${esc(v)}</p>` : '').join('') +
       `<p>Conclusão: ${esc(t.conclusion || 'Pendente')} · ${esc(t.verdict)}</p><p>Evidência: ${esc(t.test || 'Pendente')}</p>`;
   } else {
-    const rows = t.rows.map(r => t.type === 'fish' ? `<p><b>${esc(r.family)}</b> · ${esc(r.label)}</p>` :
-      t.type === 'isnot' ? `<p><b>${esc(r.dimension)}</b> · É: ${esc(r.yes)} · Não é: ${esc(r.no)} · Diferença: ${esc(r.diff)}</p>` :
+    const rows = t.rows.map(r => t.type === 'isnot' ? `<p><b>${esc(r.dimension)}</b> · É: ${esc(r.yes)} · Não é: ${esc(r.no)} · Diferença: ${esc(r.diff)}</p>` :
         `<p><b>${esc(r.label)}</b> · ${esc(r.status)} · ${esc(r.evidence)}</p>`).join('');
-    details = (t.type === 'fish' ? fishDiagram(t, p) : '') + (rows || '<p>Sem registros.</p>');
+    details = rows || '<p>Sem registros.</p>';
   }
   return `<div class="research"><h4>${esc(title)}</h4>${org.parent ? `<p>Entrada de ${esc(org.parent.title)}: ${esc(org.result?.label)}</p>` : ''}${details}</div>`;
 }

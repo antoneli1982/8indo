@@ -263,6 +263,29 @@ async function openSampleTool(page, discipline, title) {
   await page.locator('.toolitem').filter({hasText: title}).click();
 }
 
+async function checkFishFamilies(figure, rows) {
+  const groups = await figure.locator('.fish-family').evaluateAll(families => families.map(family => {
+    const plate = family.querySelector('.fish-plate');
+    const items = [...family.querySelectorAll('li')];
+    return {
+      name: plate.querySelector('span').textContent,
+      count: Number(plate.querySelector('b').textContent),
+      labels: items.map(item => item.textContent),
+      readable: items.every(item => item.getBoundingClientRect().height > 0 &&
+        item.getBoundingClientRect().top >= plate.getBoundingClientRect().bottom - 1 &&
+        item.scrollWidth <= item.clientWidth + 1)
+    };
+  }));
+  assert.equal(groups.length, 6);
+  assert.equal(groups.reduce((sum, group) => sum + group.count, 0), rows.length);
+  for (const group of groups) {
+    const expected = rows.filter(row => row.family === group.name).map(row => row.label);
+    assert.equal(group.count, expected.length);
+    assert.deepEqual(group.labels, expected);
+    assert.ok(group.readable, 'Hipóteses visíveis abaixo de ' + group.name);
+  }
+}
+
 test('matriz 5W2H na edição, no celular e nos dois relatórios impressos', {timeout:45000}, async function planReport(t) {
   const {page, errors} = await openTestApp(t);
   await openSampleTool(page, 3, 'Plano de contenção');
@@ -337,6 +360,7 @@ test('Ishikawa filtra as seis famílias e reflete as hipóteses do projeto', {ti
   assert.equal(await page.locator('#view .datarow').count(), 1);
   assert.match(await page.locator('#view .datarow').innerText(), /reimpressão/);
   assert.equal(await page.evaluate(()=>JSON.stringify(getTool(selected()).rows)), before);
+  await checkFishFamilies(figure, JSON.parse(before));
   await page.setViewportSize({width: 320, height: 690});
   await figure.locator('.fish-tall').waitFor();
   assert.equal(await figure.locator('.fish-wide').isVisible(), false);
@@ -364,8 +388,26 @@ test('Ishikawa filtra as seis famílias e reflete as hipóteses do projeto', {ti
   await page.reload();
   await openSampleTool(page, 4, 'Mapa de causas do picking');
   assert.equal(await page.locator('#view .datarow').filter({hasText:'Adesivo do lote de etiquetas sob avaliação'}).count(), 1);
+  await page.locator('#view .datarow').filter({hasText:'Adesivo do lote de etiquetas sob avaliação'}).getByRole('button', {name:'Editar'}).click();
+  const multiline = 'A etiqueta do lote <A> & <B> permanece no posto.\nReferência ' + 'Q7'.repeat(48);
+  await form.locator('[name="label"]').fill(multiline);
+  await form.locator('[name="family"]').selectOption('Método');
+  await form.getByRole('button', {name:'Salvar registro'}).click();
+  await figure.getByRole('button', {name:'Método, 2 hipóteses', exact:true}).waitFor();
+  const updated = await page.evaluate(()=>getTool(selected()).rows);
+  await figure.getByRole('button', {name:'Máquina, 1 hipótese', exact:true}).click();
+  await checkFishFamilies(figure, updated);
   await page.getByRole('button', {name:'Voltar à etapa'}).click();
   assert.equal(await draft.inputValue(), 'Conferir o lote de etiquetas no posto');
+  await page.setViewportSize({width:1360,height:870});
+  await page.locator('#side [data-v="reports"]').click();
+  const report = page.locator('#view .reportsec .fish-figure');
+  await checkFishFamilies(report, updated);
+  const reportText = await report.locator('..').textContent();
+  assert.equal(reportText.split(multiline).length - 1, 1);
+  await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+  await page.emulateMedia({media:'print'});
+  await checkFishFamilies(page.locator('#print .fish-figure'), updated);
   assert.deepEqual(errors, []);
 });
 
