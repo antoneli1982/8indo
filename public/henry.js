@@ -50,23 +50,8 @@ function henryNeed(p,i){
 }
 function henryIntervention(p,i){
  const question=henryNeed(p,i);if(!question)return '';
- return '<section class="fordcard stack"><div class="row"><img class="avatar" src="henry-blink.svg" alt=""><b>Henry 8D · D'+(i+1)+'</b></div><p>'+esc(question)+'</p>'+btn('Investigar com Henry','henryReview','chat')+'</section>';
+ return '<section class="fordcard stack"><div class="row"><img class="avatar" src="henry-blink.svg" alt=""><b>Henry 8D · D'+(i+1)+'</b></div><p>'+esc(question)+'</p>'+'<button class="btn" data-henry-open="stage">Conversar sobre este ponto</button>'+'</section>';
 }
-let generalChat=[];
-function generalHenry(){
- return heading('Pergunte ao Henry 8D','Consulte o método, compare disciplinas e veja como aplicar ferramentas.')+'<section class="card pad stack"><div class="row"><img class="avatar" src="henry-blink.svg" alt=""><h2>Conversa sobre 8D</h2></div><form class="stack" data-form="henryGeneral">'+areaField('Sua pergunta','question','',true)+'<button class="btn primary">Perguntar</button></form><div aria-live="polite">'+generalChat.filter(c=>c.company===tenant?.id).slice(-8).reverse().map(c=>'<article class="chatentry"><h4>'+esc(c.q)+'</h4><p class="preserve">'+esc(c.text)+'</p></article>').join('')+'</div></section>';
-}
-async function answerGeneral(q){
- const last=generalChat.filter(c=>c.company===tenant?.id).at(-1);
- const base=methodAnswer(q,last?.q);
- const result={text:base,refs:[]};
- if(!base&&/\b(casos?|pesquis\w*)\b/i.test(norm(q)))result.refs=similar(q,'',2);
- const answer=base?null:await localAnalysis(null,0,q,result);
- const examples=result.refs.map(c=>'Caso da base: '+c.problem+' Hipótese registrada: '+c.cause+' Ação do caso: '+c.action);
- generalChat.push({company:tenant?.id,q,text:answer||base||examples.join('\n\n')||'Preciso de mais detalhes para responder com a base disponível. Qual é o desvio, a disciplina ou a ferramenta que você quer investigar?'});
- render();
-}
-
 function reviewObservation(i,reply){
  const observed=norm(reply);
  if(i===1){

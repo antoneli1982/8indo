@@ -19,6 +19,14 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+      - name: Testar respostas técnicas e continuidade da conversa
+        run: node --test tests/henry-conversa.test.cjs
+      - name: Validar a conversa no Chrome em desktop e celular
+        env:
+          NODE_PATH: ${{ runner.temp }}/henry-qa/node_modules
+        run: |
+          npm install --prefix "$RUNNER_TEMP/henry-qa" --no-audit --no-fund --ignore-scripts playwright-core@1.55.0
+          node --test tests/henry-browser.test.cjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
