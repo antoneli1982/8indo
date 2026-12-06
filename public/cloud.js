@@ -53,14 +53,24 @@ async function registerClient(route,v){
 async function cloudProjects(id,p){
  const db=firebase.database().ref('companies/'+id);
  if(!p)return Object.values((await db.child('projects').get()).val()||{}).map(row=>JSON.parse(row.body));
- const ref=db.child('projects/'+p.id),previous=(await ref.get()).val();
- if((previous?.rev||0)!==p.rev)throw Error('Projeto alterado em outra tela. Reabra o registro.');
- const num=previous?.num||(await db.child('sequence').transaction(n=>(n||0)+1)).snapshot.val();
- const update={rev:p.rev+1,code:'8D-'+String(num).padStart(3,'0'),updated:new Date().toISOString()};
- const row={num,rev:update.rev,body:JSON.stringify({...p,...update})};
- const saved=await ref.transaction(current=>(current?.rev||0)===p.rev?row:undefined);
- if(!saved.committed)throw Error('Outra tela salvou primeiro. Reabra o projeto.');
- return update;
+ const ref=db.child('projects/'+p.id);
+ const conflict='Este projeto foi atualizado em outra tela. Copie o que deseja manter e atualize a página para ver a versão salva.';
+ // O SDK descarta o cache de get() quando não há uma escuta ativa neste projeto.
+ const keepCached=ref.on('value',()=>{});
+ try{
+  const previous=(await ref.get()).val();
+  if((previous?.rev??0)!==p.rev)throw Error(conflict);
+  const num=previous?.num??(await db.child('sequence').transaction(n=>(n||0)+1)).snapshot.val();
+  const update={rev:p.rev+1,code:'8D-'+String(num).padStart(3,'0'),updated:new Date().toISOString()};
+  const row={num,rev:update.rev,body:JSON.stringify({...p,...update})};
+  const saved=await ref.transaction(current=>{
+   if((current?.rev??0)===p.rev)return row;
+  },undefined,false);
+  if(!saved.committed)throw Error(conflict);
+  return update;
+ }finally{
+  ref.off('value',keepCached);
+ }
 }
 async function apiCall(route,v){
  await readyCloud;

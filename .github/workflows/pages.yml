@@ -21,6 +21,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Testar respostas técnicas e continuidade da conversa
         run: node --test tests/henry-conversa.test.cjs
+      - name: Testar gravação e concorrência no emulador do Firebase
+        env:
+          NODE_PATH: ${{ runner.temp }}/8indo-firebase-qa/node_modules
+        run: |
+          npm install --prefix "$RUNNER_TEMP/8indo-firebase-qa" --no-audit --no-fund --ignore-scripts firebase@10.14.1 @firebase/rules-unit-testing@3.0.4 firebase-tools@13.35.1
+          "$NODE_PATH/.bin/firebase" emulators:exec --only database --project demo-8indo 'node --test tests/firebase-projects.test.cjs'
       - name: Validar a conversa e o guia 8D no Chrome em desktop e celular
         env:
           NODE_PATH: ${{ runner.temp }}/henry-qa/node_modules
@@ -45,8 +51,9 @@ jobs:
           import {readFile} from 'node:fs/promises';
           import {setTimeout as wait} from 'node:timers/promises';
           const site='https://8indo.unismartsolution.com.br/';
-          const assets=['henry-chat.js','guia-8d.js','guia-8d.css','matriz-5w2h.js','ishikawa.js','ferramentas-visuais.css','screens.js','events.js'];
+          const assets=['henry-chat.js','guia-8d.js','guia-8d.css','matriz-5w2h.js','ishikawa.js','ferramentas-visuais.css','screens.js','events.js','cloud.js'];
           const normalize=text=>text.trim().replaceAll('\r','');
+          const cloudScript=(await readFile('public/index.html','utf8')).match(/src="cloud\.js[^"]*"/)[0];
           const expected=await Promise.all(assets.map(async name=>normalize(await readFile('public/'+name,'utf8'))));
           for(let attempt=1;attempt<=6;attempt++){
             try{
@@ -57,6 +64,7 @@ jobs:
               };
               const [html,...files]=await Promise.all(['',...assets].map(get));
               assert.ok(html.includes('henry-search.js'));
+              assert.ok(html.includes(cloudScript),'O domínio ainda serve a referência anterior de cloud.js');
               for(const [i,name] of assets.entries()){
                 assert.ok(html.includes(name),'Referência ausente no site: '+name);
                 assert.ok(normalize(files[i])===expected[i],'O domínio ainda serve uma versão diferente de '+name);

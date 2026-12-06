@@ -33,12 +33,18 @@ function qaRef(path=''){
   }
   return key==='qa.project'?projectRow():JSON.parse(sessionStorage.getItem(key)||'null');
  };
- const snap=()=>({val:read,exists:()=>read()!==null});
+ const snap=()=>{const value=read();return {val:()=>value,exists:()=>value!==null}};
  const listeners=qaListeners.get(path)||new Set();qaListeners.set(path,listeners);
  return {child:child=>qaRef(path+'/'+child),push:()=>({key:'qa-'+Date.now()+'-'+Math.random().toString(36).slice(2)}),get:async()=>snap(),
   on:(name,fn)=>{listeners.add(fn);fn(snap());return fn},off:(name,fn)=>listeners.delete(fn),
   transaction:async edit=>{
-   const previous=read(),value=edit(previous);
+   // Without a value listener, Firebase can start a project transaction from an empty cache.
+   const local=collection==='projects'&&id&&!listeners.size?null:read();
+   let value=edit(local);
+   if(value===undefined)return {committed:false,snapshot:snap()};
+   await Promise.resolve();
+   const previous=read();
+   if(JSON.stringify(local)!==JSON.stringify(previous))value=edit(previous);
    if(value===undefined)return {committed:false,snapshot:snap()};
    const create=collection==='projects'&&id&&!previous;
    if(create&&sessionStorage.getItem('qa.failOnce')==='1'){sessionStorage.removeItem('qa.failOnce');throw Error('Falha simulada antes da gravação')}
@@ -348,5 +354,48 @@ test('Ishikawa filtra as seis famílias e reflete as hipóteses do projeto', {ti
   await page.getByRole('button', {name:'Todas as famílias'}).click();
   assert.equal(await page.locator('#view .datarow').count(), 4);
   assert.equal(await figure.locator('[aria-pressed=true]').count(), 0);
+  await page.getByRole('button', {name:'Voltar à etapa'}).click();
+  const draft = page.locator('form[data-form="stage"] textarea').first();
+  await draft.fill('Conferir o lote de etiquetas no posto');
+  await page.getByRole('button', {name:'Salvar rascunho'}).click();
+  await page.getByText('Rascunho salvo.', {exact:true}).waitFor();
+  await page.reload();
+  await openSampleTool(page, 4, 'Mapa de causas do picking');
+  assert.equal(await page.locator('#view .datarow').filter({hasText:'Adesivo do lote de etiquetas sob avaliação'}).count(), 1);
+  await page.getByRole('button', {name:'Voltar à etapa'}).click();
+  assert.equal(await draft.inputValue(), 'Conferir o lote de etiquetas no posto');
+  assert.deepEqual(errors, []);
+});
+
+test('gravações concorrentes preservam a versão salva e o texto do formulário', async t => {
+  const {page, errors} = await openTestApp(t);
+  await openSampleTool(page, 4, 'Mapa de causas do picking');
+  await page.getByRole('button', {name:'Adicionar hipótese'}).click();
+  const form = page.locator('#modal form[data-form="row"]');
+  await form.locator('[name="label"]').fill('TESTE');
+
+  const race = await page.evaluate(async () => {
+    const p = selected();
+    const titles = ['Investigação do turno A', 'Investigação do turno B'];
+    const writes = await Promise.allSettled(titles.map(title => cloudProjects(tenant.id, {...p, title})));
+    const row = projectRow();
+    const winner = writes.findIndex(write => write.status === 'fulfilled');
+    return {
+      statuses: writes.map(write => write.status).sort(),
+      rejected: writes.find(write => write.status === 'rejected')?.reason.message,
+      savedTitle: JSON.parse(row.body).title, winningTitle: titles[winner],
+      revision: row.rev, number: row.num, body: row.body
+    };
+  });
+  assert.deepEqual(race.statuses, ['fulfilled', 'rejected']);
+  assert.match(race.rejected, /atualizado em outra tela/);
+  assert.equal(race.savedTitle, race.winningTitle);
+  assert.equal(race.revision, 2);
+  assert.equal(race.number, 1);
+  await form.getByRole('button', {name:'Salvar registro'}).click();
+  await page.locator('#form-error').filter({hasText:/atualizado em outra tela/}).waitFor();
+  assert.equal(await form.locator('[name="label"]').inputValue(), 'TESTE');
+  assert.equal(await page.evaluate(() => projectRow().body), race.body);
+  assert.equal(await page.evaluate(() => qaListeners.get('companies/qa-company/projects/qa-project').size), 0);
   assert.deepEqual(errors, []);
 });
