@@ -31,6 +31,12 @@ test('o consultor separa relatos, consulta, correções e pedidos de novos proje
  const draft=ask('Preencha a D2: defeito: fita frouxa; local: doca 3, turno B; quantidade: 3 de 80 caixas');
  assert.deepEqual(Array.from(draft.changes,c=>[c.field,c.value]),[[0,'fita frouxa'],[2,'doca 3, turno B'],[3,'3 de 80 caixas']]);
  assert.deepEqual(Object.keys(project.steps[1].values),[]);
+ const spoken=ask('Na doca 3, no turno B, encontramos 3 caixas rasgadas em 80. Preencha a D2.');
+ assert.equal(spoken.changes.find(c=>c.field===3).value,'3 de 80 caixas');
+ assert.match(spoken.changes.find(c=>c.field===2).value,/doca 3/i);
+ const split=ask('Preencha local: Doca 5; turno: B; quantidade afetada: 3; total avaliado: 80');
+ assert.match(split.changes.find(c=>c.field===2).value,/Doca 5[\s\S]*turno: B/);
+ assert.match(split.changes.find(c=>c.field===3).value,/3[\s\S]*total avaliado: 80/);
  assert.equal(ask('O que é um Ishikawa?'),null);
  assert.match(ask('Como preencho este campo?').text,/Qual peça/);
  assert.match(ask('Como preencho o campo requisito ou padrão esperado?').text,/Como deveria estar/);

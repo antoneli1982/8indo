@@ -10,7 +10,7 @@ const henryStageFields=[
   ['objeto|defeito|problema|desvio','Qual peça, embalagem ou operação apresentou o defeito? O que você viu?',/defeito|rasgad|solt[oa]|froux|amassad|avariad|quebrad|trocad|vazam|falh|trinc|invertid/],
   ['requisito|padrão|padrão esperado|esperado|especificação','Como deveria estar o produto ou o processo? Existe um padrão que descreva isso?',/deve[mr]?\b|deveria|esperad|requisito|padrao|especificacao|tolerancia/],
   ['local|local e turno|onde e quando|onde|turno|local e data','Em qual posto ou local isso ocorreu? Em que data ou turno?',/\b(doca|posto|turno|dia|linha|estacao|galpao|expedicao|armazem)\b/],
-  ['quantidade|amostra|quantidade afetada|extensão|contagem','Quantas unidades apresentaram o defeito e quantas foram avaliadas ao todo?',/quantidade|avaliad|inspecion|de um total|afetad/]
+  ['quantidade|amostra|quantidade afetada|total avaliado|universo avaliado|extensão|contagem','Quantas unidades apresentaram o defeito e quantas foram avaliadas ao todo?',/quantidade|avaliad|inspecion|de um total|afetad/]
  ],[
   ['lote|lote suspeito|limite','Qual lote, período ou faixa de números está sob suspeita?',/lote|rastreabili|intervalo|numero de serie/],
   ['contenção|ação de contenção|locais protegidos','O que a equipe fez para conter o problema e em quais locais?',/segreg|bloque|quarenten|retiv|isolam|triagem/],
@@ -94,13 +94,20 @@ function henryStageFacts(p,i){
  return fields;
 }
 function henryAssignments(i,input){
- const result={},names=STAGES[i].fields.flatMap((label,j)=>[label,...henryStageFields[i][j][0].split('|'),'campo '+(j+1)]);
+ const result={},firstLabels={},repeated=new Set(),names=STAGES[i].fields.flatMap((label,j)=>[label,...henryStageFields[i][j][0].split('|'),'campo '+(j+1)]);
  // A label marks the start of its own value. Commas inside quantities, names and dates remain intact.
  const alternatives=names.map(norm).sort((a,b)=>b.length-a.length).map(s=>s.replace(/[.*+?^(){}|[\]\\$]/g,'\\$&'));
  const pattern=new RegExp('(?:^|[;\\n,.]\\s*|\\s+e\\s+)(?:[oa]s?\\s+)?(?:campo\\s+)?('+alternatives.join('|')+')\\s*:\\s*','g');
  const labels=[...norm(input).matchAll(pattern)]
-  .map(m=>({start:m.index,end:m.index+m[0].length,index:henryFieldIndex(i,m[1])})).filter(m=>m.index>=0);
- labels.forEach((m,k)=>{const value=input.slice(m.end,labels[k+1]?.start??input.length).trim();if(value)result[m.index]=value});
+  .map(m=>({start:m.index,end:m.index+m[0].length,index:henryFieldIndex(i,m[1]),label:m[1]})).filter(m=>m.index>=0);
+ labels.forEach((m,k)=>{
+  const value=input.slice(m.end,labels[k+1]?.start??input.length).trim();
+  if(!value)return;
+  const j=m.index;
+  if(!(j in result)){firstLabels[j]=m.label;result[j]=value;return}
+  if(!repeated.has(j)){result[j]=firstLabels[j]+': '+result[j];repeated.add(j)}
+  result[j]+='\n'+m.label+': '+value;
+ });
  return result;
 }
 function henryRouteFacts(i,raw,fields){
@@ -127,7 +134,7 @@ function henryRouteFacts(i,raw,fields){
 }
 function henryStageCount(line){
  const pair=henryCounts(line);if(pair)return pair;
- const totalFirst=norm(line).match(/\b(?:amostra de|avaliamos|inspecionamos)\s+(\d+)\s+(?:caixas|unidades|pecas|pallets|paletes|embalagens)\b[^.!?;\d]{1,55}\b(\d+)\s+(?:froux|solt|afetad|avariad|rasgad|falh|com defeito)/);
+ const totalFirst=norm(line).match(/\b(?:amostra de|de um total de|de|avaliamos|inspecionamos|inspecionad[oa]s?)\s+(\d+)\s+(?:caixas|unidades|pecas|pallets|paletes|embalagens)\b[^.!?;\d]{1,60}\b(\d+)\s+(?:(?:estavam|estao|tinham|ficaram|apresentaram)\s+)?(?:froux|solt|afetad|avariad|rasgad|falh|com (?:a |o )?(?:defeito|falha|cinta frouxa|fita frouxa|avaria))/);
  return totalFirst?[Number(totalFirst[2]),Number(totalFirst[1])]:null;
 }
 const henryWriteVerb=/\b(?:preench\w*|registr(?:e|a|ar)|anot(?:e|a|ar)|lanc(?:e|a|ar)|coloq\w*|coloc(?:a|ar)|salv(?:e|a|ar)|grav(?:e|a|ar)|atualiz(?:e|a|ar)|escrev(?:a|e|er)|acrescent(?:e|a|ar)|adicione|inclua|corrija|substitua|troque)\b/;
@@ -186,6 +193,7 @@ function henryStageReply(q,p,ctx,history){
  if(bare>=0){target=bare;raw=''}
  raw=raw.replace(/^(?:(?:esta|essa|a|minha)\s+(?:etapa|disciplina)|todos os campos|tudo|os campos|o rascunho|para mim|por favor|aqui|agora)\b[\s,:-]*/giu,'').replace(/^[:=,\s-]+/,'').trim();
  if(/^(?:sim|ok|certo|pode ser|por favor|obrigad[oa]|pode|preencher|os dados|o formulario|isso|isto|esses dados|essa informacao)[.?! ]*$/i.test(norm(raw)))raw='';
+ if(/^[.,:;!?\s-]*$/u.test(raw))raw='';
  if(!raw&&earlier)raw=earlier;
  if(i===1&&raw){
   const count=henryStageCount(raw);
