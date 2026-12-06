@@ -53,7 +53,7 @@ function probeHenryModel(){
  return henryModelProbe;
 }
 function henryMessages(q,turns,p,i,ground,invitation){
- const system='Você é Henry 8D. Responda à última pergunta em português brasileiro. Use os dados e a orientação técnica fornecidos. Separe observação de hipótese. Só cite fatos, números e aprovações presentes nos registros. Quando faltar uma evidência, faça uma pergunta específica.';
+ const system='Você é Henry 8D. Responda à última pergunta em português brasileiro. Use os dados e a orientação técnica fornecidos. Separe observação de hipótese. Só cite fatos, números e aprovações presentes nos registros. Quando faltar uma evidência, faça uma pergunta específica. Use palavras simples e frases curtas para iniciantes. Explique siglas na primeira vez, responda primeiro à pergunta e dê um exemplo prático. Só aumente o nível técnico se a pergunta pedir análise avançada, cálculos, critérios de validação ou detalhes de engenharia. Não confunda uma dúvida conceitual com pedido de investigação. Evite jargão desnecessário.';
  const evidence={projeto:projectEvidence(p,i),orientacao:ground.found?ground.text.slice(0,1700):null,
   casos:ground.caseHits.filter(c=>ground.refs.includes(c.id)).slice(0,2).map(c=>({id:c.id,problema:c.problem,hipotese:c.cause,acao:c.action})),
   fontePublica:ground.web?.extract,perguntaDoHenry:invitation||undefined};
