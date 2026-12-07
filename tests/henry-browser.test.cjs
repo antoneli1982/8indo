@@ -521,3 +521,28 @@ test('consultar, ditar e salvar os campos da etapa no projeto existente', {timeo
  assert.equal(await chat.locator('[data-henry-apply]').count(),0);
  assert.deepEqual(errors,[]);
 });
+
+test('Henry aplica propostas das cinco ferramentas no projeto escolhido', async t=>{
+ const {page,errors}=await openTestApp(t);
+ await page.locator('[data-portal="open"][data-id="qa-company"]').click();
+ await page.locator('#top [data-henry-open="top"]').click();
+ const chat=page.locator('#henry-chat');
+ await chat.locator('#henry-scope').selectOption('qa-project');
+ for(const q of ['Adicione mais causas ao Ishikawa da D4','Crie novos 5 prques na D4','Preencha um 5W2H na D5','Crie uma folha de verificação na D6','Crie É / Não é na D2']){
+  await chat.locator('#henry-input').fill(q);
+  await chat.locator('.henry-send').click();
+  await chat.locator('[data-henry-tool]').last().click();
+  await chat.getByText('Salvo na ferramenta do projeto.',{exact:true}).last().waitFor();
+  await page.waitForFunction(()=>!document.querySelector('[data-henry-tool]'));
+ }
+ const saved=await page.evaluate(()=>JSON.parse(JSON.parse(sessionStorage.getItem('qa.project')).body));
+ const turns=saved.chats.filter(c=>c.toolApplied);
+ assert.equal(turns.length,5);
+ for(const turn of turns){
+  const d=turn.toolDraft,tool=saved.tools.find(t=>t.id===(d.target||d.proposal.id));
+  assert.equal(tool.stage,turn.stage);
+  if(tool.type==='why'){assert.equal(tool.answers.filter(Boolean).length,5);assert.equal(tool.verdict,'Em análise')}
+  else assert.ok(tool.rows.length>=d.proposal.rows.length);
+ }
+ assert.deepEqual(errors,[]);
+});
