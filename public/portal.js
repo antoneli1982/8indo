@@ -34,7 +34,14 @@ async function companyHome(){
  ${companies.length?`<div class="hub-grid">${companies.map(c=>`<article class="hub-client"><div class="row">${companyBadge(c)}<div class="grow"><h3>${esc(c.name)}</h3><small>${esc(c.code)}</small></div></div><div class="actions"><button class="btn primary" data-portal="open" data-id="${attr(c.id)}">Abrir painéis</button><button class="btn" data-portal="user" data-id="${attr(c.id)}">Criar login</button></div></article>`).join('')}</div>`:`<div class="hub-empty"><div class="hub-empty-icon">${ico('folder',32)}</div><h3>Nenhuma empresa cadastrada</h3><p>Selecione <strong>Novo cliente</strong> para cadastrar a primeira empresa e liberar seus painéis.</p></div>`}
  </section><p id="portalerror" class="alerttext" role="alert"></p></div>`;
 }
-async function openTenant(id){tenant=companies.find(c=>c.id===id);if(!tenant)throw Error('Empresa indisponível.');records=await loadProjects();mode='real';activeId='';stage=records.length?current(selected()):0;document.body.classList.remove('portal');nav('dash')}
+async function openTenant(id){
+ const company=companies.find(c=>c.id===id);
+ if(!company)throw Error('Empresa indisponível.');
+ const projects=await apiCall('companies/'+id+'/projects');
+ tenant=company;records=projects;mode='real';activeId='';
+ const first=selected();stage=first?current(first):0;
+ document.body.classList.remove('portal');nav('dash');
+}
 async function openPortal(){theme=pref('theme')||'light';document.documentElement.dataset.theme=theme;if(location.hash.startsWith('#reset=')){const t=location.hash.slice(7);history.replaceState(null,'',location.pathname);portalPage('Definir nova senha',box('reset',`<input type="hidden" name="token" value="${attr(t)}">`+input('Nova senha (mínimo de 6 caracteres)','password','','password',true),'Salvar senha'));return}
 try{operator=await apiCall('me')}catch{login();return}watchMembership();companies=await apiCall('companies');if(operator.master)await companyHome();else await openTenant(operator.company)}
 function registrationPage(kind){

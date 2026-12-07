@@ -546,3 +546,20 @@ test('Henry aplica propostas das cinco ferramentas no projeto escolhido', async 
  }
  assert.deepEqual(errors,[]);
 });
+
+test('seleciona empresa e projeto pelo Henry no painel Master', async t=>{
+ const {page,errors}=await openTestApp(t);
+ await page.locator('#top [data-henry-open]').click();
+ const company=page.getByRole('combobox',{name:'Empresa do projeto'});
+ const project=page.getByRole('combobox',{name:'Projeto da conversa'});
+ await company.selectOption('qa-two');
+ await page.getByText('Esta empresa ainda não tem projetos cadastrados.').waitFor();
+ assert.equal(await project.locator('option').count(),1);
+ await company.selectOption('qa-company');
+ await project.selectOption('qa-project');
+ await page.locator('#henry-input').fill('Adicionar mais causas ao Ishikawa da D4');
+ await page.locator('.henry-send').click();
+ await page.locator('[data-henry-tool]').waitFor();
+ assert.equal(await project.inputValue(),'qa-project');
+ assert.deepEqual(errors,[]);
+});

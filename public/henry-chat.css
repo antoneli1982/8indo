@@ -45,3 +45,9 @@
 .henry-dictate{border:1px solid var(--border);background:var(--card);color:var(--primary);border-radius:8px;min-height:38px;padding:4px 8px}
 .henry-dictate[aria-pressed=true]{background:var(--primary);color:white}
 @media(max-width:620px){.henry-stage-entry .actions{width:100%}.henry-stage-settings select{font-size:16px}.henry-dictate{min-height:44px}}
+
+.henry-company-field{display:flex;align-items:center;gap:8px;margin:0 0 8px;color:var(--ink)}
+.henry-company-field select{max-width:100%;min-width:0;flex:1}
+.henry-project-label,.henry-company-field span{font-weight:650;color:var(--ink)}
+.henry-project-hint{margin:5px 0;color:var(--muted)}
+@media(max-width:550px){.henry-settings-row{flex-wrap:wrap}.henry-settings-row .henry-context{width:100%}.henry-settings-row #henry-scope{max-width:100%;min-width:0;flex:1}.henry-mode{margin-left:auto}}

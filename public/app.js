@@ -15,7 +15,7 @@ const categories={dash:'Painel geral',projects:'Projetos 8D',project:'Investiga√
 const logo=`<svg width="39" height="44" viewBox="0 0 40 46" aria-hidden="true"><path fill="#fff" d="m10 2 22 0 6 7-2 8-6 5 5 6-3 10-8 6H6l-5-7 3-10 6-5-5-7 2-9Zm3 7-1 5 4 5h8l5-5 1-5Zm2 17-5 5-1 6h13l4-4 1-4-3-3Z"/><path fill="#65b5ff" d="m26 2 6 0 6 7h-9zM1 37h8l-3 7z"/></svg>`;
 let selectedFamily={tool:'',name:''};let records=[],mode='demo',activeId='',screen='dash',stage=0,toolId='',query='',statusFilter='Todos',toolTypeFilter='Todas',askTimer=0,busy=false,theme='light';
 function pref(key,value){try{if(value===undefined)return localStorage.getItem('8indo.'+key);localStorage.setItem('8indo.'+key,value)}catch{}}
-function list(){return records.filter(p=>p.demo===(mode==='demo')).sort((a,b)=>a.code.localeCompare(b.code))}
+function list(){return records.filter(p=>(p.demo===true)===(mode==='demo')).sort((a,b)=>a.code.localeCompare(b.code))}
 function selected(){return list().find(p=>p.id===activeId)||list()[0]}
 function setActive(p){activeId=p?.id||'';pref('active.'+mode,activeId)}
 function getTool(p){return p?.tools.find(t=>t.id===toolId)}

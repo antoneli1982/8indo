@@ -9,11 +9,11 @@ function ensureHenryDialog(){
  if($('#henry-chat'))return;
  const d=document.createElement('dialog');d.id='henry-chat';d.setAttribute('aria-labelledby','henry-title');
  d.innerHTML='<header class="henry-head"><img src="henry-blink.svg" alt=""><div><h2 id="henry-title">Henry 8D</h2><small>Engenharia da qualidade</small></div><div class="henry-head-actions"><button type="button" class="btn" id="henry-new" title="Limpar a tela e começar outra conversa">＋ Nova conversa</button><button type="button" class="henry-close" aria-label="Fechar conversa">×</button></div></header>'+
- '<section class="henry-settings"><div class="henry-settings-row"><label class="henry-context"><span class="henry-context-label">Contexto</span><select id="henry-scope" aria-label="Contexto da conversa"></select></label><button class="henry-mode" type="button" aria-controls="henry-setup"></button></div><div id="henry-stage-settings" class="henry-stage-settings" hidden><strong id="henry-stage-label"></strong><label>Campo <select id="henry-stage-field" aria-label="Campo da etapa"></select></label></div><div class="henry-setup" id="henry-setup" hidden><p id="henry-setup-text"></p><button type="button" class="btn" id="henry-load">Baixar IA local · cerca de 550 MB</button></div></section>'+
+ '<section class="henry-settings"><label class="henry-company-field" hidden><span>Empresa</span><select id="henry-company-pick" aria-label="Empresa do projeto"></select></label><div class="henry-settings-row"><label class="henry-context"><span class="henry-project-label">Projeto</span><select id="henry-scope" aria-label="Projeto da conversa"></select></label><button class="henry-mode" type="button" aria-controls="henry-setup"></button></div><p id="henry-project-hint" class="henry-project-hint" hidden></p><div id="henry-stage-settings" class="henry-stage-settings" hidden><strong id="henry-stage-label"></strong><label>Campo <select id="henry-stage-field" aria-label="Campo da etapa"></select></label></div><div class="henry-setup" id="henry-setup" hidden><p id="henry-setup-text"></p><button type="button" class="btn" id="henry-load">Baixar IA local · cerca de 550 MB</button></div></section>'+
  '<div class="henry-log" id="henry-log" role="log" aria-label="Histórico da conversa" aria-live="polite" aria-relevant="additions"></div>'+
  '<form class="henry-compose" id="henry-compose"><div class="henry-inputbar"><textarea id="henry-input" maxlength="6000" rows="1" aria-label="Mensagem para Henry" placeholder="Escreva para o Henry…" required></textarea><button type="button" id="henry-dictate" class="henry-dictate" aria-pressed="false" title="Ditar mensagem em português" hidden>Ditar</button><button class="henry-send" type="submit" aria-label="Enviar mensagem">'+ico('go',20)+'</button></div><div class="henry-meta"><span id="henry-status" role="status"></span><span class="henry-shortcut">Shift + Enter para nova linha</span></div></form>';
  document.body.append(d);
- d.addEventListener('cancel',e=>{if(henryView.stage?.saving)e.preventDefault()});
+ d.addEventListener('cancel',e=>{if(henryView.stage?.saving||henryView.loadingCompany)e.preventDefault()});
  $('.henry-close').onclick=()=>d.close();
  $('#henry-stage-field').onchange=e=>{const ctx=henryView.stage;if(!ctx)return;ctx.field=e.target.value===''?null:Number(e.target.value);ctx.waiting=null;if(ctx.field!=null){ctx.fill=true;henryView.invitation=henryStageFields[ctx.stage][ctx.field][1]}else henryView.invitation='';drawHenry(henryView.thread,'bottom');$('#henry-input').focus()};
  $('#henry-dictate').hidden=!henryVoiceEngine();$('#henry-dictate').onclick=()=>void dictateHenry();
@@ -33,6 +33,17 @@ function ensureHenryDialog(){
   if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229&&!matchMedia('(pointer:coarse)').matches){
    e.preventDefault();if(!henryView.thread?.pending)$('#henry-compose').requestSubmit();
   }
+ };
+ $('#henry-company-pick').onchange=async e=>{
+  const select=e.currentTarget,id=select.value,t=henryView.thread;
+  if(!id||!t||henryView.loadingCompany)return;
+  henryView.loadingCompany=true;updateHenryStatus();
+  try{
+   await openTenant(id);
+   selectHenryThread(null);
+   henryView.opener=document.querySelector('#top [data-henry-open]');
+  }catch(error){t.error=error.message||'Falha ao carregar projetos. Selecione a empresa novamente.';select.value=tenant?.id||''}
+  finally{henryView.loadingCompany=false;updateHenryStatus();$('#henry-scope').focus()}
  };
  $('#henry-scope').onchange=e=>{selectHenryThread(list().find(p=>p.id===e.target.value)||null);$('#henry-input').focus()};
  $('.henry-mode').onclick=()=>{henryView.menu=!henryView.menu;updateHenryModelUI()};
@@ -89,9 +100,12 @@ function updateHenryStatus(){
  const t=henryView.thread;if(!t||!$('#henry-chat')?.open)return;
  $('#henry-status').textContent=t.error||(t.pending?'Henry está analisando…':t.loading?'Carregando histórico…':t.scope.project?'Projeto · conversa compartilhada com a equipe':'Pessoal · salva neste navegador');
  updateHenryStageUI(t);
- $('.henry-close').disabled=$('#henry-scope').disabled=$('#henry-stage-field').disabled=!!henryView.stage?.saving;
+ const switching=!!henryView.loadingCompany;
+ $('#henry-company-pick').disabled=switching||!!henryView.stage?.saving||!!t.pending||!!t.creation||!!t.toolSaving;
+ $('.henry-close').disabled=$('#henry-scope').disabled=$('#henry-stage-field').disabled=switching||!!henryView.stage?.saving;
+ if(switching)$('#henry-status').textContent='Carregando projetos da empresa…';
  $('#henry-new').disabled=!!henryView.stage?.saving||!!t.pending||!!t.creation||t.loading||t.denied;
- $('.henry-send').disabled=!!henryView.stage?.saving||!!t.pending||!!t.creation||t.denied||!$('#henry-input').value.trim();
+ $('.henry-send').disabled=switching||!!henryView.stage?.saving||!!t.pending||!!t.creation||t.denied||!$('#henry-input').value.trim();
 }
 function henrySources(turn){
  const cases=(Array.isArray(turn.refs)?turn.refs:[]).map(id=>window.CASES?.find(c=>String(c.id)===String(id))).filter(Boolean);
@@ -152,7 +166,13 @@ function selectHenryThread(p,invitation='',stageMode=''){
  if(henryView.thread)henryView.thread.draft=$('#henry-input').value;
  const t=getHenryThread(p);henryView.thread=t;henryView.stage=henryStartStage(t,stageMode);henryView.invitation=invitation;
  henryLastContext.set(henryScopeKey({...t.scope,project:null}),t.scope.project);
- const options=[['','Pessoal'+(tenant?' · '+tenant.name:'')],...(tenant?list().map(z=>[z.id,z.code+' · '+z.title]):[])];
+ const picker=$('#henry-company-pick'),projects=tenant?list():[];
+ picker.parentElement.hidden=!henryView.pickCompany;
+ if(henryView.pickCompany)picker.innerHTML=opts([['','Selecione a empresa'],...companies.map(c=>[c.id,c.name+' · '+c.code])],tenant?.id||'');
+ const options=[['','Conversa pessoal'],...projects.map(z=>[z.id,z.code+' · '+z.title])];
+ const hint=$('#henry-project-hint');
+ hint.textContent=tenant?(projects.length?'':'Esta empresa ainda não tem projetos cadastrados.'):(companies.length?'Escolha a empresa para ver os projetos.':'Nenhuma empresa disponível.');
+ hint.hidden=!hint.textContent;
  $('#henry-scope').innerHTML=opts(options,t.scope.project||'');
  $('#henry-input').value=t.draft;$('#henry-input').style.height='auto';
  drawHenry(t,'bottom');observeOpenHenry(t);
@@ -166,7 +186,7 @@ function openHenry(button){
  const p=projectScreen?selected():tenant?list().find(x=>x.id===previous):null;
  const mode=button.dataset.henryOpen;
  const invitation=mode==='stage-fill'?'Conte o que aconteceu ou escolha um campo acima. Vou preparar o texto para você conferir antes de salvar.':mode==='stage'&&p?henryNeed(p,stage)||'Qual ponto desta etapa você quer discutir?':'';
- henryView.opener=button;henryView.menu=false;dialog.showModal();
+ henryView.pickCompany=!tenant&&operator.master;henryView.opener=button;henryView.menu=false;dialog.showModal();
  document.querySelectorAll('.henry-tab').forEach(b=>b.setAttribute('aria-expanded','true'));
  selectHenryThread(p,invitation,mode);updateHenryModelUI();void probeHenryModel();
  if(!matchMedia('(pointer:coarse)').matches)$('#henry-input').focus();
@@ -180,7 +200,7 @@ async function syncHenry(t,id){
 }
 async function sendHenry(){
  const t=henryView.thread,input=$('#henry-input'),q=input.value.trim();
- if(!t||!q||t.pending||t.creation||t.denied||henryView.stage?.saving)return;
+ if(!t||!q||henryView.loadingCompany||t.pending||t.creation||t.denied||henryView.stage?.saving)return;
  stopHenryVoice();
  const ctx=henryStageContext(t),snapshot=ctx?henryStageSnapshot(t,ctx):null;
  const p=snapshot?.p||t.project,history=henryTimeline(t),cx=henryQuestionContext(q,history);
@@ -249,7 +269,7 @@ function henryToolRequest(q,p,here){
  if(/^(?:eu )?(?:preciso|devo|posso|tenho que|e obrigatorio|e necessario)\b/.test(n)&&q.trim().endsWith('?'))return null;
  if(!type||/\b(?:como (?:eu |se )?(?:preench|cri|mont|faz|usar)|explique|me ensine|nao (?:quero|preench|cri|adicione)|sem salvar|so na conversa)/.test(n)||
  !/\b(?:preench\w*|cri[ae]\w*|mont[ae]\w*|ger[ae]\w*|adicion\w*|acrescent\w*|inclu\w*|insir\w*|coloc\w*|complete|faca|fazer|mais (?:causas|itens|hipoteses))\b/.test(n))return null;
- if(!p)return {text:'Escolha o projeto no campo Contexto e envie o pedido novamente.'};
+ if(!p)return {text:'Selecione o projeto no campo Projeto e envie o pedido novamente.'};
  const open=here&&screen==='tool'?getTool(p):null;
  const explicit=n.match(/\bd\s*([1-8])\b/);
  const standard={fish:3,why:3,plan:4,isnot:1,check:5};
