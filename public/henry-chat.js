@@ -246,6 +246,7 @@ const henryToolNames={
 function henryToolRequest(q,p,here){
  const n=norm(q),type=Object.keys(henryToolNames).find(k=>henryToolNames[k].test(n));
  if(/\b(?:relatorio 8d|projeto completo|d1 (?:a|ate) d8)\b/.test(n)&&/\b(?:relatorio|projeto)\b/.test(n))return null;
+ if(/^(?:eu )?(?:preciso|devo|posso|tenho que|e obrigatorio|e necessario)\b/.test(n)&&q.trim().endsWith('?'))return null;
  if(!type||/\b(?:como (?:eu |se )?(?:preench|cri|mont|faz|usar)|explique|me ensine|nao (?:quero|preench|cri|adicione)|sem salvar|so na conversa)/.test(n)||
  !/\b(?:preench\w*|cri[ae]\w*|mont[ae]\w*|ger[ae]\w*|adicion\w*|acrescent\w*|inclu\w*|insir\w*|coloc\w*|complete|faca|fazer|mais (?:causas|itens|hipoteses))\b/.test(n))return null;
  if(!p)return {text:'Escolha o projeto no campo Contexto e envie o pedido novamente.'};
