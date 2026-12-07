@@ -34,7 +34,10 @@ function render(){
  $('#view').innerHTML=body;brandTenant();
 }
 function modeSwitch(){return tenant?tag(tenant.code,'blue'):''}
-function projectPick(){return `<div class="toolbarProject">${modeSwitch()}${list().length?`<select id="projectPick" aria-label="Projeto em análise">${opts(list().map(p=>[p.id,p.code+' · '+p.title]),selected()?.id)}</select>`:''}</div>`}
+function projectPick(){
+ const projects=list(), current=selected();
+ return `<div class="toolbarProject">${modeSwitch()}${current?`<div class="projectChoice"><span aria-hidden="true">${esc(current.code+' · '+current.title)}</span><select id="projectPick" aria-label="Projeto em análise">${opts(projects.map(p=>[p.id,p.code+' · '+p.title]),current.id)}</select></div>`:''}</div>`;
+}
 function noProject(){return heading(categories[screen],'Selecione um projeto para trabalhar nesta área.',btn('Novo projeto','new','plus','primary'))+projectPick()+empty('Crie o primeiro projeto desta empresa para começar.')}
 function statistic(n,label,icon,color){const dest={folder:'open',list:'pending',clock:'late',circle:'closed'}[icon];return `<button type="button" class="card stat" data-a="stat" data-v="${dest}"><div><span class="muted">${esc(label)}</span><strong>${n}</strong></div>${tile(icon,color)}</button>`}
 function diagram(){return `<svg class="hero-art" viewBox="0 0 310 170" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g stroke="#96cbff" opacity=".35" fill="none"><path d="M36 134h232M52 26v120" stroke-dasharray="2 5"/><circle cx="163" cy="82" r="63" stroke-dasharray="2 5"/><circle cx="163" cy="82" r="73" opacity=".35"/></g><g fill="none" stroke="#b4deff" stroke-width="1.7"><path d="m166 34 48 25v50l-48 27-47-27V59zm0 52 48-27m-48 27-47-27m47 27v50"/><path d="m142 47 48 26v18l-12 7V79l-47-26" fill="#a5d9ff33"/><path d="m125 100 17 9m-17-4 12 7"/><path d="m120 74-27-15H66m148 32 23-13h31m-115 53-17 15H99" stroke-dasharray="3 3"/></g><g fill="#cae7ff"><circle cx="66" cy="59" r="3"/><circle cx="269" cy="78" r="3"/><circle cx="98" cy="146" r="3"/></g><g fill="none" stroke="#87bfff" opacity=".7"><path d="M87 34v-9h12m135 109v9h-12M65 115h9m-4-4v9m177-77h8m-4-4v8"/></g></svg>`}
