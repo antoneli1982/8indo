@@ -8,10 +8,16 @@ async function formAction(f,button){
  const n=newProject(fields);n.code=nextCode();n.d0=fields.d0;await saveProject(n);records.push(n);mode='real';pref('mode',mode);setActive(n);stage=0;close();nav('project');toast('Projeto criado. Comece pela formação da equipe.');return;
  }
  if(!p)throw Error('Selecione um projeto.');
- if(kind==='reportData'){
-   const data=Object.fromEntries(Object.keys(reportFields).map(key=>[key,v(key)]));
-   data.services=new FormData(f).getAll('services').filter(label=>reportServices.includes(label));
-   await commit(p,z=>{z.reportData=data});render();toast('Dados do relatório salvos.');return;
+ if(kind==='reportField'){
+   const key=f.dataset.key;
+   if(key!=='services'&&!Object.hasOwn(reportFields,key))return;
+   const value=key==='services'?new FormData(f).getAll(key).filter(s=>reportServices.includes(s)):v(key);
+   await commit(p,z=>{
+     z.reportData??={};
+     if(value===reportDefaults(z)[key])delete z.reportData[key];
+     else z.reportData[key]=value;
+   });
+   close();render();toast('Cabeçalho atualizado.');return;
  }
  if(kind==='stage'){
  const i=Number(f.dataset.stage),vs=stageValues(f),rates=i===5?readRate(f):undefined,action=button?.value||'save';
@@ -48,6 +54,8 @@ async function clickAction(a,v){
  let p=selected();
  if(a==='close'){close();return}if(a==='menu'){document.body.classList.toggle('menuopen');return}
  if(a!=='file'&&a!=='close')await flushDraft();p=selected();
+ if(a==='cancelReportField'){render();return}
+ if(a==='reportField'&&p&&(Object.hasOwn(reportFields,v)||v==='services')){reportFieldForm(p,v);return}
  if(a==='nav'){if(screen!=='project'&&screen!=='tool'&&p)stage=current(p);close();nav(v);return}
  if(a==='stat'){if(v==='open'||v==='closed'){nav('projects');statusFilter=v==='open'?'Em andamento':'Encerrados';render()}else{actionFilter=v;nav('actions')}return}
  if(a==='openRow'){const [pid,tid,rid]=v.split('/');setActive(list().find(z=>z.id===pid));toolId=tid;const t=getTool(selected());stage=t.stage;nav('tool');rowForm(t,rid);return}

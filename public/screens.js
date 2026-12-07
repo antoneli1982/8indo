@@ -52,28 +52,43 @@ function toolReport(t, p) {
   }
   return `<div class="research"><h4>${esc(title)}</h4>${org.parent ? `<p>Entrada de ${esc(org.parent.title)}: ${esc(org.result?.label)}</p>` : ''}${details}</div>`;
 }
-const reportFields = {documentRef:'Formulário e revisão', ra:'RA Nº', opened:'Data de abertura', client:'Cliente', plant:'Planta', area:'Projeto / Área'};
+const reportFields = {title:'Nome do projeto', heading:'Título do relatório', documentRef:'Formulário e revisão', ra:'Código do projeto (RA Nº)', opened:'Data de abertura', client:'Cliente', plant:'Planta', area:'Projeto / Área'};
 const reportServices = ['Transporte', 'Logística', 'Serv. Ind.'];
-function reportData(p) {
+function reportDefaults(p) {
   const sese = /\bsese\b/.test(norm(tenant.name+' '+tenant.code));
-  return {documentRef:sese?'F-16-01 Rev.01':'', ra:p.code, opened:(p.created||'').slice(0,10),
+  return {title:p.title, heading:'REGISTRO DE AÇÃO 8D', documentRef:sese?'F-16-01 Rev.01':'', ra:p.code, opened:(p.created||'').slice(0,10),
     client:sese?'VW BRASIL':tenant.name, plant:sese?'P.U. SÃO CARLOS.':'', area:p.area,
-    services:[], ...p.reportData};
+    services:[]};
 }
-function reportEditor(p) {
-  const data=reportData(p);
-  return `<details class="card pad"><summary>Editar dados do relatório</summary><form class="stack" data-form="reportData">
-    <div class="half">${Object.entries(reportFields).map(([key,label])=>input(label,key,data[key],key==='opened'?'date':'text')).join('')}</div>
-    <fieldset><legend>Tipo de serviço</legend>${reportServices.map(label=>`<label><input type="checkbox" name="services" value="${label}" ${(data.services||[]).includes(label)?'checked':''}> ${label}</label>`).join(' ')}</fieldset>
-    <button class="btn primary" type="submit">Salvar dados do relatório</button></form></details>`;
+function reportData(p) {
+  return {...reportDefaults(p), ...p.reportData};
 }
-function reportHeader(p) {
+function reportFieldForm(p,key) {
+  const label=key==='services'?'Tipo de serviço':reportFields[key];
   const d=reportData(p);
-  const cell=(label,value)=>`<div><strong>${label}</strong><span>${esc(value||'Não informado')}</span></div>`;
-  return `<small>${esc(d.documentRef)}</small><h1>REGISTRO DE AÇÃO 8D</h1><div class="ra-fields">
-    ${cell('RA Nº',d.ra)}${cell('Data de abertura',d.opened?d.opened.split('-').reverse().join('/'):'')}
-    ${cell('Cliente',d.client)}${cell('Planta',d.plant)}${cell('Projeto / Área',d.area)}
-    ${cell('Tipo de serviço',reportServices.map(s=>((d.services||[]).includes(s)?'☒ ':'☐ ')+s).join('   '))}</div><h2>${esc(p.title)}</h2>`;
+  const field=key==='services'
+    ? reportServices.map(service=>`<label><input type="checkbox" name="services" value="${service}" ${(d.services||[]).includes(service)?'checked':''}> ${service}</label>`).join('')
+    : input(label,key,d[key],key==='opened'?'date':'text');
+  render();
+  const pen=document.querySelector(`[data-a="reportField"][data-v="${key}"]`);
+  if(!pen)return;
+  const host=pen.closest('.ra-fields > div')||pen.parentElement;
+  const form=document.createElement('form');
+  form.className='stack';
+  form.dataset.form='reportField';
+  form.dataset.key=key;
+  form.innerHTML=`${field}<div><button class="btn primary">Salvar</button> <button type="button" class="btn" data-a="cancelReportField">Cancelar</button></div>`;
+  host.replaceChildren(form);
+  form.querySelector('input')?.focus();
+}
+function reportHeader(p,editable=false) {
+  const d=reportData(p);
+  const pen=key=>editable?` <button type="button" class="report-pen" data-a="reportField" data-v="${key}" aria-label="Editar ${reportFields[key]||'Tipo de serviço'}" title="Editar ${reportFields[key]||'Tipo de serviço'}">${ico('edit',16)}</button>`:'';
+  const cell=(key,label,value)=>`<div><strong>${label}${pen(key)}</strong><span>${esc(value||'Não informado')}</span></div>`;
+  return `<small>${esc(d.documentRef)}${pen('documentRef')}</small><h1>${esc(d.heading)}${pen('heading')}</h1><div class="ra-fields">
+    ${cell('ra','RA Nº',d.ra)}${cell('opened','Data de abertura',d.opened?d.opened.split('-').reverse().join('/'):'')}
+    ${cell('client','Cliente',d.client)}${cell('plant','Planta',d.plant)}${cell('area','Projeto / Área',d.area)}
+    ${cell('services','Tipo de serviço',reportServices.map(s=>((d.services||[]).includes(s)?'☒ ':'☐ ')+s).join('   '))}</div><h2>${esc(d.title)}${pen('title')}</h2>`;
 }
 function reportTeam(p) {
   const row=(kind,name,role)=>`<tr><td>${kind}</td><td>${esc(name)}</td><td>${esc(role||'')}</td></tr>`;
@@ -83,8 +98,8 @@ function reportTeam(p) {
     ${row('Líder',p.leader,lead?.role)}${members.filter(m=>m!==lead).map(m=>row('Equipe',m.name,m.role)).join('')}
     ${p.ford?row('Equipe','Henry 8D','Consultor virtual'):''}</tbody></table>`;
 }
-function reportHTML(p){return `<header><div class="row">${companyBadge(tenant)}<b>${esc(tenant.name)} · ${esc(tenant.code)}</b></div>${reportHeader(p)}${henryReportNotice(p)}<p>${esc(p.area)} · ${esc(p.leader)} · Prioridade ${esc(p.priority)} · Prazo ${esc(dateText(p.due,true))}</p><p>${done(p)} de 8 disciplinas concluídas${p.demo?' · Caso de demonstração':''}</p></header><section class="reportsec"><h2>Problema inicial</h2><p class="preserve">${esc(p.problem)}</p>${reportTeam(p)}${p.d0?`<h3>D0 · Resposta de emergência</h3><p>${esc(p.d0)}</p>`:''}</section>${p.steps.map((d,i)=>`<section class="reportsec"><h2>D${i+1} · ${STAGES[i].name}</h2><small>${d.done?'Concluída em '+dateText(d.review,true):'Em elaboração'}</small><dl>${STAGES[i].fields.map((l,j)=>`<dt>${l}</dt><dd>${esc(d.values[j]||'Pendente')}</dd>`).join('')}</dl>${i===5&&p.rates?rateChart(p.rates):''}${p.tools.filter(t=>t.stage===i).map(t=>toolReport(t,p)).join('')}${d.files.length?`<p><b>Evidências anexadas</b> · ${d.files.map(f=>esc(f.name)).join(', ')}</p>`:''}${p.chats.filter(c=>c.stage===i).map(c=>`<div class="research"><b>Consulta a Henry 8D</b><p>${esc(c.q)}</p><p>${esc(c.text)}</p>${c.refs?.length?`<p>Casos de referência: ${c.refs.map(x=>esc(x)).join(', ')}</p>`:''}</div>`).join('')}</section>`).join('')}`}
-function reportPage(p){return heading('Relatório 8D','Consulte as disciplinas, as evidências e a relação entre as ferramentas.',btn('Backup do projeto','backup','download')+btn('Imprimir / PDF','print','report','primary'))+projectPick()+reportEditor(p)+`<article class="card pad">${reportHTML(p)}</article>`}
+function reportHTML(p,editable=false){return `<header><div class="row">${companyBadge(tenant)}<b>${esc(tenant.name)} · ${esc(tenant.code)}</b></div>${reportHeader(p,editable)}${henryReportNotice(p)}<p>${esc(p.leader)} · Prioridade ${esc(p.priority)} · Prazo ${esc(dateText(p.due,true))}</p><p>${done(p)} de 8 disciplinas concluídas${p.demo?' · Caso de demonstração':''}</p></header><section class="reportsec"><h2>Problema inicial</h2><p class="preserve">${esc(p.problem)}</p>${reportTeam(p)}${p.d0?`<h3>D0 · Resposta de emergência</h3><p>${esc(p.d0)}</p>`:''}</section>${p.steps.map((d,i)=>`<section class="reportsec"><h2>D${i+1} · ${STAGES[i].name}</h2><small>${d.done?'Concluída em '+dateText(d.review,true):'Em elaboração'}</small><dl>${STAGES[i].fields.map((l,j)=>`<dt>${l}</dt><dd>${esc(d.values[j]||'Pendente')}</dd>`).join('')}</dl>${i===5&&p.rates?rateChart(p.rates):''}${p.tools.filter(t=>t.stage===i).map(t=>toolReport(t,p)).join('')}${d.files.length?`<p><b>Evidências anexadas</b> · ${d.files.map(f=>esc(f.name)).join(', ')}</p>`:''}${p.chats.filter(c=>c.stage===i).map(c=>`<div class="research"><b>Consulta a Henry 8D</b><p>${esc(c.q)}</p><p>${esc(c.text)}</p>${c.refs?.length?`<p>Casos de referência: ${c.refs.map(x=>esc(x)).join(', ')}</p>`:''}</div>`).join('')}</section>`).join('')}`}
+function reportPage(p){return heading('Relatório 8D','Consulte as disciplinas, as evidências e a relação entre as ferramentas.',btn('Backup do projeto','backup','download')+btn('Imprimir / PDF','print','report','primary'))+projectPick()+`<article class="card pad">${reportHTML(p,true)}</article>`}
 
 function prepareReportPrint() {
   const target = $('#print');

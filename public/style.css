@@ -71,3 +71,5 @@ body.portal #shell{grid-template-columns:1fr}body.portal #side{display:none}.por
 .ra-fields strong,.ra-fields span{display:block}
 .ra-team{width:100%;border-collapse:collapse;text-align:left}
 @media print{.ra-fields{grid-template-columns:1fr 1fr}.ra-team tr{break-inside:avoid}}
+
+.report-pen{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;width:30px;height:30px;border:1px solid #aabbd0;border-radius:6px;color:#174c83;background:#f4f8fd;cursor:pointer}.report-pen:hover,.report-pen:focus-visible{background:#dceafd}@media print{.report-pen{display:none}}
