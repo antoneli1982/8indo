@@ -8,6 +8,11 @@ async function formAction(f,button){
  const n=newProject(fields);n.code=nextCode();n.d0=fields.d0;await saveProject(n);records.push(n);mode='real';pref('mode',mode);setActive(n);stage=0;close();nav('project');toast('Projeto criado. Comece pela formação da equipe.');return;
  }
  if(!p)throw Error('Selecione um projeto.');
+ if(kind==='reportData'){
+   const data=Object.fromEntries(Object.keys(reportFields).map(key=>[key,v(key)]));
+   data.services=new FormData(f).getAll('services').filter(label=>reportServices.includes(label));
+   await commit(p,z=>{z.reportData=data});render();toast('Dados do relatório salvos.');return;
+ }
  if(kind==='stage'){
  const i=Number(f.dataset.stage),vs=stageValues(f),rates=i===5?readRate(f):undefined,action=button?.value||'save';
  if(action==='complete'){
