@@ -38,16 +38,21 @@ async function registerClient(route,v){
  const all=(await db.ref('directory').get()).val()||{};
  if(route==='company'&&Object.values(all).some(c=>c.code===code))throw Error('Código já utilizado.');
  await secondaryAuth(async auth=>{
- let account;
- try{account=await auth.createUserWithEmailAndPassword(email,v.password)}
- catch(e){if(e.code!=='auth/email-already-in-use')throw e;account=await auth.signInWithEmailAndPassword(email,v.password)}
+ const account=await auth.createUserWithEmailAndPassword(email,crypto.randomUUID()+crypto.randomUUID());
+ try{
  const path='members/'+account.user.uid;
  if((await db.ref(path).get()).exists())throw Error('Usuário já vinculado a uma empresa.');
  const updates={[path]:route==='master'?{login,email,master:true}:{company,login,email}};
  if(v.name&&route!=='company')updates[path].name=v.name.trim();
  if(route==='company')updates['directory/'+company]={id:company,code,name:v.name.trim(),logo:v.logo||''};
- updates['loginKeys/'+await loginKey(login,v.password)]={email,login};
+ for(const identifier of new Set([login,email])){
+  updates['loginKeys/'+await loginKey(identifier,v.password)]={email,login,activation:true};
+ }
  await db.ref().update(updates);
+ }catch(error){
+  if(error.code==='PERMISSION_DENIED'||error.code==='permission-denied')await account.user.delete();
+  throw error;
+ }
  });
 }
 async function cloudProjects(id,p){
@@ -94,7 +99,16 @@ async function apiCall(route,v){
  email=entry.val().email;
  }
  return secondaryAuth(async scoped=>{
-  const {user}=await scoped.signInWithEmailAndPassword(email,v.password);
+  let credential;
+  try{credential=await scoped.signInWithEmailAndPassword(email,v.password)}
+  catch(error){
+   if(!['auth/invalid-credential','auth/invalid-login-credentials','auth/wrong-password'].includes(error.code)||login===masterLogin)throw error;
+   const entry=(await db.ref('loginKeys/'+await loginKey(login,v.password)).get()).val();
+   if(!entry?.activation||entry.email!==email)throw error;
+   await auth.sendPasswordResetEmail(email);
+   return {activationSent:true};
+  }
+  const {user}=credential;
   if(!user.emailVerified){await user.sendEmailVerification();throw Error('Enviamos a confirmação ao seu e-mail. Abra o link e entre novamente.')}
   const profile=await cloudProfile(scoped.app);
   if(!login.includes('@')&&login!==profile.login)throw Error('Usuário diferente do cadastro.');
