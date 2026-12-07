@@ -1,4 +1,4 @@
-function stageTabs(p){return `<div class="stagebar" aria-label="Disciplinas">${p.steps.map((s,i)=>`<button class="stagebtn ${s.done?'done':''} ${i===stage?'sel':''}" title="${attr(STAGES[i].name)}" aria-pressed="${i===stage}" data-a="stage" data-v="${i}">D${i+1}${s.done?' ✓':''}</button>`).join('')}</div>`}
+function stageTabs(p){return `<div class="stagebar" aria-label="Disciplinas">${p.steps.map((s,i)=>`<button class="stagebtn ${s.done?'done':''} ${i===stage?'sel':''}" title="${attr(STAGES[i].name)}" aria-pressed="${i===stage}" data-a="stage" data-v="${i}">D${i+1}${s.done?' ✓':''}<br><small>${attr(STAGES[i].name)}</small></button>`).join('')}</div>`}
 function henryReportNotice(p){
  if(p.henryOrigin?.kind==='example')return '<p class="tip">Exemplo didático criado pelo Henry. Quantidades, ensaios e decisões são simulados.</p>';
  if(p.henryOrigin?.kind==='draft')return '<p class="tip">Projeto iniciado com o Henry. Confira os relatos, as hipóteses e as evidências com a equipe.</p>';
