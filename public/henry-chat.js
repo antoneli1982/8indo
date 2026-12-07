@@ -41,6 +41,7 @@ function ensureHenryDialog(){
   const suggestion=e.target.closest('[data-henry-suggest]');
   if(suggestion){$('#henry-input').value=suggestion.dataset.henrySuggest;void sendHenry();return}
   const t=henryView.thread;if(!t)return;
+  const tool=e.target.closest('[data-henry-tool]');if(tool){void applyHenryTool(t,tool.dataset.henryTool);return}
   const apply=e.target.closest('[data-henry-apply]');if(apply){void applyHenryStage(t,apply.dataset.henryApply);return}
   if(e.target.closest('[data-henry-archive]')){t.showArchive=!t.showArchive;drawHenry(t,'bottom');return}
   const created=e.target.closest('[data-henry-project]');
@@ -112,7 +113,7 @@ function drawHenry(t,scroll='keep'){
  let html=t.cutoff?'<button type="button" class="henry-older" data-henry-archive>'+ (t.showArchive?'Ocultar histórico anterior':'Ver histórico anterior')+'</button>':'';
  html+=turns.length>t.limit?'<button type="button" class="henry-older" data-henry-older>Ver mensagens anteriores</button>':'';
  if(!turns.length&&!t.pending&&!t.creation&&!henryView.invitation&&!t.denied){
-  const prompts=t.project?['Revisar meu relatório','Qual é o próximo passo?','Buscar um caso semelhante']:['Por onde começo um 8D?','Qual a diferença entre D5 e D6?'];prompts.push('Gerar um exemplo completo de 8D sobre arqueamento de embalagens vazias');
+  const prompts=t.project?['Revisar meu relatório','Qual é o próximo passo?','Adicionar mais causas ao Ishikawa da D4','Criar 5 Porquês na D4','Preencher um 5W2H na D5']:['Por onde começo um 8D?','Qual a diferença entre D5 e D6?'];prompts.push('Gerar um exemplo completo de 8D sobre arqueamento de embalagens vazias');
   html+='<div class="henry-empty"><h3>'+esc(t.project?'Qual ponto do projeto vamos investigar?':'O que você quer investigar?')+'</h3><div class="henry-suggestions">'+prompts.map(q=>'<button type="button" data-henry-suggest="'+attr(q)+'">'+esc(q)+'</button>').join('')+'</div></div>';
  }
  for(const turn of turns.slice(-t.limit)){
@@ -120,7 +121,7 @@ function drawHenry(t,scroll='keep'){
   html+=henryBubble(turn.q,turn.author||(t.scope.project?'Equipe':'Você'),true);
   const state=t.outbox.get(turn.id)?.state;
   const sync=state==='retry'?'<button type="button" class="henry-retry" data-henry-retry="'+attr(turn.id)+'">Tentar salvar novamente</button>':state==='saving'?'<p class="henry-note">Salvando…</p>':'';
-  html+=henryBubble(turn.text,'Henry 8D'+(Number.isInteger(turn.stage)?' · D'+(turn.stage+1):'')+(turn.engine?' · '+turn.engine:''),false,createdProjectControls(turn)+henryStageControls(turn,t)+henrySources(turn)+sync);
+  html+=henryBubble(turn.text,'Henry 8D'+(Number.isInteger(turn.stage)?' · D'+(turn.stage+1):'')+(turn.engine?' · '+turn.engine:''),false,createdProjectControls(turn)+henryStageControls(turn,t)+henryToolControls(turn,t)+henrySources(turn)+sync);
   if(turn.question)html+=henryBubble(turn.question,'Pergunta de Henry');
  }
  if(t.creation)html+=creationCard(t);
@@ -190,6 +191,8 @@ async function sendHenry(){
  try{
   // Yield once so the pending state can paint; no artificial thinking timer.
   await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+  const toolReply=henryToolRequest(q,p,here);
+  if(toolReply){recordHenryAnswer(t,{id,at,q,author,topic:'Ferramentas 8D',engine:'Consultor do projeto',refs:[],...toolReply,...(toolReply.toolDraft?{toolUser:t.scope.uid}:{})});return}
   if(ctx){
    ctx.base=snapshot.base;
    const answer=henryStageReply(q,p,ctx,history);
@@ -232,3 +235,101 @@ document.addEventListener('click',event=>{
  const button=event.target.closest('[data-henry-open]');if(!button)return;
  event.preventDefault();try{openHenry(button)}catch(e){failure(e.message)}
 });
+
+const henryToolNames={
+ fish:/\bish[iy]kawa\b|\bishi[ck]awa\b|espinha de peixe|diagrama de causa/,
+ why:/\b(?:5|cinco)\s*(?:por\s*qu[eê]s?|prques?|pqs?)\b/,
+ plan:/\b5\s*w\s*2\s*h\b|plano de acao/,
+ isnot:/\be\s*(?:\/|e|ou)?\s*nao\s+e\b/,
+ check:/folha de (?:verificacao|checagem)|check[\s-]?list/
+};
+function henryToolRequest(q,p,here){
+ const n=norm(q),type=Object.keys(henryToolNames).find(k=>henryToolNames[k].test(n));
+ if(/\b(?:relatorio 8d|projeto completo|d1 (?:a|ate) d8)\b/.test(n)&&/\b(?:relatorio|projeto)\b/.test(n))return null;
+ if(!type||/\b(?:como (?:eu |se )?(?:preench|cri|mont|faz|usar)|explique|me ensine|nao (?:quero|preench|cri|adicione)|sem salvar|so na conversa)/.test(n)||
+ !/\b(?:preench\w*|cri[ae]\w*|mont[ae]\w*|ger[ae]\w*|adicion\w*|acrescent\w*|inclu\w*|insir\w*|coloc\w*|complete|faca|fazer|mais (?:causas|itens|hipoteses))\b/.test(n))return null;
+ if(!p)return {text:'Escolha o projeto no campo Contexto e envie o pedido novamente.'};
+ const open=here&&screen==='tool'?getTool(p):null;
+ const explicit=n.match(/\bd\s*([1-8])\b/);
+ const standard={fish:3,why:3,plan:4,isnot:1,check:5};
+ const i=explicit?Number(explicit[1])-1:open?.type===type?open.stage:here&&STAGES[stage]?.tools.includes(type)?stage:standard[type];
+ const destination='D'+(i+1)+' · '+STAGES[i].name+' · '+TOOL[type].name;
+ const matches=p.tools.filter(t=>t.type===type&&t.stage===i);
+ const fresh=/\b(?:nov[oa]|outr[oa])\b/.test(n)||type==='why'&&/\bcri[ae]\w*/.test(n);
+ const named=matches.filter(t=>norm(t.title)!==norm(TOOL[type].name)&&n.includes(norm(t.title)));
+ const number=n.match(/(?:opcao|ferramenta|diagrama)\s*#?\s*(\d+)\b/);
+ const target=fresh?null:number?matches[Number(number[1])-1]:named.length===1?named[0]:matches.find(t=>t.id===open?.id)||(matches.length===1?matches[0]:null);
+ if(!fresh&&!target&&(matches.length>1||number))return {stage:i,text:destination+'\nRepita o pedido com o número da ferramenta, por exemplo “preencha '+TOOL[type].name+' na D'+(i+1)+', opção 1”.\n'+matches.map((t,j)=>(j+1)+'. '+t.title).join('\n')};
+ const issue=q.match(/(?:\bsobre\s+|\bpara (?:o problema |o caso )?de\s+|\bhipótese\s*:\s*)(.+)/i)?.[1]||p.steps[1].values[0]||p.problem||p.title;
+ const situation=situationForReport(issue);
+ const scratch={...p,tools:[]};fillReportTools(scratch,situation,false,[0,0]);
+ const presets=scratch.tools.filter(t=>t.type===type);
+ const base=presets.find(t=>t.stage===i&&(type!=='why'||t.track===(target?.track||(/escape|deteccao/.test(n)?'Escape':'Ocorrência'))))||presets[0];
+ const proposal=newTool(type,i,target?.title||TOOL[type].name+' · '+STAGES[i].short);
+ let detail='';
+ if(type==='why'){
+  if(target&&(target.verdict!=='Em análise'||target.answers.every(Boolean)))return {stage:i,text:destination+'\nEsta cadeia já tem respostas. Peça “crie novos 5 Porquês na D'+(i+1)+'” para investigar outra hipótese.'};
+  Object.assign(proposal,{answers:base.answers.map((answer,j)=>target?.answers[j]||answer),track:target?.track||base.track,test:target?.test||base.test,conclusion:target?.conclusion||base.conclusion});
+  detail=proposal.answers.map((a,j)=>(j+1)+'. '+a).join('\n')+'\nTeste proposto: '+proposal.test;
+ }else{
+  let rows=base.rows.map(r=>({...r}));
+  if(type==='fish'){
+   const strap=situation.key==='strapping';
+   const more=strap?['A sequência de aplicação pode deixar uma camada fora da amarração.','O tensionador pode perder regulagem entre o primeiro e o último pallet.','A fita pode ceder ou deslizar após a movimentação.','A posição da fita pode variar entre operadores na troca de turno.','A inspeção pode deixar de identificar folga na camada intermediária.','A acomodação da carga no trajeto pode alterar a tensão da fita.']:
+    ['A sequência na retomada do processo pode diferir da sequência padrão.','O ajuste pode variar após uma parada ou troca de produto.','Uma variação de lote pode alterar o comportamento do material.','A passagem de turno pode omitir uma condição especial do lote.','O ponto de medição pode deixar a característica afetada fora da amostra.','As condições do posto podem variar entre os períodos com e sem o desvio.'];
+   rows.push(...more.map((label,j)=>({id:uid(),family:FAMILIES[j],label})));
+   const family=FAMILIES.find(f=>n.includes(norm(f)));if(family)rows=rows.filter(r=>r.family===family);
+   const provided=q.match(/(?:\b(?:causa|hipótese)\s*[:=]\s*|:\s*)([^:]+)$/iu)?.[1]?.trim();
+   if(provided)rows=provided.split(/\s*;\s*/).filter(Boolean).map(label=>({id:uid(),family:family||FAMILIES[0],label}));
+  }
+  if(type==='plan'){
+   if(base.stage!==i)rows=[{id:uid(),vals:[STAGES[i].fields[0],STAGES[i].objective,p.area||situation.point,'','','Reunir a equipe e registrar a decisão para “'+issue+'”.','A estimar'],status:'Planejada'}];
+   rows=rows.map(r=>({...r,vals:r.vals.map((v,j)=>j===3?'':v)}));
+  }
+  if(type==='check'&&base.stage!==i)rows=STAGES[i].fields.map(name=>({id:uid(),label:'Conferir '+name.toLowerCase(),status:'Pendente',evidence:''}));
+  if(type==='check')rows=rows.map(r=>({...r,evidence:''}));
+  const key=r=>norm(r.label||r.vals?.[0]||r.dimension+' '+r.yes);
+  const existing=new Set((target?.rows||[]).map(key));
+  const count=n.match(/\b(\d{1,2})\s+(?:nov[oa]s?\s+)?(?:causas?|itens|hipoteses?|acoes|registros?)/);
+  proposal.rows=rows.filter(r=>!existing.has(key(r))).slice(0,count?Number(count[1]):type==='fish'?6:rows.length);
+  if(!proposal.rows.length)return {stage:i,text:destination+'\nOs itens disponíveis para esse contexto já estão registrados. Indique outra hipótese ou descreva uma condição diferente usando “sobre …”.'};
+  detail=proposal.rows.map(r=>type==='fish'?r.family+': '+r.label:type==='plan'?PLAN_KEYS.map((k,j)=>k+': '+(r.vals[j]||'A definir')).join(' · '):type==='isnot'?r.dimension+': '+[r.yes,r.no,r.diff].join(' · '):r.label+' · Pendente').join('\n');
+ }
+ return {stage:i,text:destination+'\n'+(target?'Acrescentar em “'+target.title+'”':'Criar “'+proposal.title+'”')+'\n'+detail+(p.steps[i].done?'\nAplicar reabre esta disciplina e as seguintes.':''),toolDraft:{project:p.id,target:target?.id||'',whyBase:type==='why'&&target?JSON.stringify([target.answers,target.track,target.test,target.conclusion,target.verdict]):'',proposal}};
+}
+function henryToolControls(turn,t){
+ if(!turn.toolDraft||turn.toolDraft.project!==t.project?.id)return '';
+ if(turn.toolApplied||t.turns.some(r=>r.id===turn.id&&r.toolApplied))return '<p class="henry-note">Salvo na ferramenta do projeto.</p>';
+ if(turn.toolUser!==t.scope.uid||t.outbox.has(turn.id))return '';
+ return '<button type="button" class="btn primary" data-henry-tool="'+attr(turn.id)+'"'+(t.toolSaving?' disabled':'')+'>Aplicar na D'+(turn.stage+1)+' · '+esc(TOOL[turn.toolDraft.proposal.type].name)+'</button>';
+}
+async function applyHenryTool(t,id){
+ if(t.toolSaving||t.denied||tenant?.id!==t.scope.company)return;
+ t.toolSaving=true;drawHenry(t);
+ try{
+  ensureHenryOwner(t.scope);
+  if(document.querySelector('#view form[data-dirty="1"]'))throw Error('Salve as edições abertas no formulário antes de aplicar a proposta.');
+  const p=t.project,turn=p?.chats.find(c=>c.id===id),d=turn?.toolDraft;
+  if(!d||d.project!==p.id||turn.toolUser!==t.scope.uid||turn.toolApplied)return;
+  const saved=await commit(p,x=>{
+   const tool=d.proposal;
+   if(d.target){
+    const dst=x.tools.find(a=>a.id===d.target&&a.type===tool.type&&a.stage===tool.stage);
+    if(!dst)throw Error('A ferramenta mudou. Peça uma nova proposta.');
+    if(tool.type==='why'){
+     if(JSON.stringify([dst.answers,dst.track,dst.test,dst.conclusion,dst.verdict])!==d.whyBase)throw Error('A cadeia mudou desde a proposta. Peça ao Henry para conferir a versão atual.');
+     Object.assign(dst,{answers:tool.answers,track:tool.track,test:tool.test,conclusion:tool.conclusion});
+    }else{
+     const key=r=>norm(r.label||r.vals?.[0]||r.dimension+' '+r.yes);
+     const existing=new Set(dst.rows.map(key));
+     dst.rows.push(...tool.rows.filter(r=>!existing.has(key(r))));
+    }
+   }else x.tools.push(tool);
+   if(x.steps[tool.stage].done)reopening(x,tool.stage);
+   x.chats.find(c=>c.id===id).toolApplied=true;
+  });
+  t.project=saved;t.turns=saved.chats;t.confirmed.delete(id);
+  if(tenant?.id===t.scope.company&&selected()?.id===saved.id&&!document.querySelector('#view form[data-dirty="1"]'))render();
+ }catch(e){t.error=e.message||'Não foi possível salvar. Confira a versão do projeto e tente novamente.'}
+ finally{t.toolSaving=false;drawHenry(t,'bottom')}
+}
