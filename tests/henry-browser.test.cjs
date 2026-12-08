@@ -87,6 +87,8 @@ async function openTestApp(t) {
 
 test('uma única aba mantém conversa, projeto e formulário no desktop e no celular',{timeout:120000},async t=>{
  const {page, errors, searches} = await openTestApp(t);
+ assert.ok(await page.locator('#side [data-henry-open="personal"]').isVisible());
+ assert.ok(await page.locator('#side [data-henry-open="project"]').isVisible());
  const top=page.locator('#top [data-henry-open="top"]'),chat=page.locator('#henry-chat');
  const close=()=>chat.locator('.henry-close').click();
  async function ask(q,expected,mobile=false){
@@ -103,7 +105,7 @@ test('uma única aba mantém conversa, projeto e formulário no desktop e no cel
  await page.waitForFunction(()=>Object.keys(localStorage).filter(k=>k.startsWith('8indo.henry.personal')).length===3);
  await close();await page.reload();await top.click();
  assert.equal(await chat.locator('.henry-line.mine').count(),3);await close();
- await page.locator('[data-portal="open"][data-id="qa-company"]').click();await top.click();
+ await page.locator('[data-portal="open"][data-id="qa-company"]').click();await page.locator('#side [data-henry-open="project"]').click();
  assert.equal(await chat.locator('.henry-line.mine').count(),0);
  await chat.locator('#henry-scope').selectOption('qa-project');
  await ask('Faça uma análise profunda do projeto','Próxima verificação');
@@ -113,7 +115,7 @@ test('uma única aba mantém conversa, projeto e formulário no desktop e no cel
  await close();
  await page.locator('button[data-a="open"][data-v="qa-project"]').first().click();
  const field=page.locator('[data-form="stage"] textarea').first();
- await field.fill('Rascunho local em andamento');await top.click();
+ await field.fill('Rascunho local em andamento');await page.locator('#side [data-henry-open="project"]').click();
  assert.equal(await chat.locator('#henry-scope').inputValue(),'qa-project');
  assert.ok(await chat.locator('.henry-line.mine').count()>=2);await close();
  assert.equal(await field.inputValue(),'Rascunho local em andamento');
@@ -525,7 +527,7 @@ test('consultar, ditar e salvar os campos da etapa no projeto existente', {timeo
 test('Henry aplica propostas das cinco ferramentas no projeto escolhido', async t=>{
  const {page,errors}=await openTestApp(t);
  await page.locator('[data-portal="open"][data-id="qa-company"]').click();
- await page.locator('#top [data-henry-open="top"]').click();
+ await page.locator('#side [data-henry-open="project"]').click();
  const chat=page.locator('#henry-chat');
  await chat.locator('#henry-scope').selectOption('qa-project');
  for(const q of ['Adicione mais causas ao Ishikawa da D4','Crie novos 5 prques na D4','Preencha um 5W2H na D5','Crie uma folha de verificação na D6','Crie É / Não é na D2']){
@@ -549,7 +551,7 @@ test('Henry aplica propostas das cinco ferramentas no projeto escolhido', async 
 
 test('seleciona empresa e projeto pelo Henry no painel Master', async t=>{
  const {page,errors}=await openTestApp(t);
- await page.locator('#top [data-henry-open]').click();
+ await page.locator('#side [data-henry-open="project"]').click();
  const company=page.getByRole('combobox',{name:'Empresa do projeto'});
  const project=page.getByRole('combobox',{name:'Projeto da conversa'});
  await company.selectOption('qa-two');
