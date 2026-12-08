@@ -43,8 +43,7 @@ function ensureHenryDialog(){
   try{
    await openTenant(id);
    henryView.pickCompany=false;
-   const first=list()[0];
-   if(first)selectHenryThread(first);else showHenryProjectPicker();
+   showHenryProjectPicker();
    henryView.opener=document.querySelector('#top [data-henry-open]');
   }catch(error){if(t)t.error=error.message||'Falha ao carregar projetos. Selecione a empresa novamente.';select.value=tenant?.id||''}
   finally{henryView.loadingCompany=false;updateHenryStatus();if(!$('#henry-input').disabled)$('#henry-scope').focus()}
