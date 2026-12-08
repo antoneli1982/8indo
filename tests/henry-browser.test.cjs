@@ -87,8 +87,8 @@ async function openTestApp(t) {
 
 test('uma única aba mantém conversa, projeto e formulário no desktop e no celular',{timeout:120000},async t=>{
  const {page, errors, searches} = await openTestApp(t);
- assert.ok(await page.locator('#side [data-henry-open="personal"]').isVisible());
- assert.ok(await page.locator('#side [data-henry-open="project"]').isVisible());
+ await page.locator('#side [data-henry-open="personal"]').waitFor({state:'visible'});
+ await page.locator('#side [data-henry-open="project"]').waitFor({state:'visible'});
  const top=page.locator('#top [data-henry-open="top"]'),chat=page.locator('#henry-chat');
  const close=()=>chat.locator('.henry-close').click();
  async function ask(q,expected,mobile=false){
@@ -105,7 +105,8 @@ test('uma única aba mantém conversa, projeto e formulário no desktop e no cel
  await page.waitForFunction(()=>Object.keys(localStorage).filter(k=>k.startsWith('8indo.henry.personal')).length===3);
  await close();await page.reload();await top.click();
  assert.equal(await chat.locator('.henry-line.mine').count(),3);await close();
- await page.locator('[data-portal="open"][data-id="qa-company"]').click();await page.locator('#side [data-henry-open="project"]').click();
+ await page.locator('[data-portal="open"][data-id="qa-company"]').click();await top.click();
+ await chat.locator('[data-henry-env="project"]').click();
  assert.equal(await chat.locator('.henry-line.mine').count(),0);
  await chat.locator('#henry-scope').selectOption('qa-project');
  await ask('Faça uma análise profunda do projeto','Próxima verificação');
@@ -115,7 +116,8 @@ test('uma única aba mantém conversa, projeto e formulário no desktop e no cel
  await close();
  await page.locator('button[data-a="open"][data-v="qa-project"]').first().click();
  const field=page.locator('[data-form="stage"] textarea').first();
- await field.fill('Rascunho local em andamento');await page.locator('#side [data-henry-open="project"]').click();
+ await field.fill('Rascunho local em andamento');await top.click();
+ await chat.locator('[data-henry-env="project"]').click();
  assert.equal(await chat.locator('#henry-scope').inputValue(),'qa-project');
  assert.ok(await chat.locator('.henry-line.mine').count()>=2);await close();
  assert.equal(await field.inputValue(),'Rascunho local em andamento');
@@ -551,7 +553,8 @@ test('Henry aplica propostas das cinco ferramentas no projeto escolhido', async 
 
 test('seleciona empresa e projeto pelo Henry no painel Master', async t=>{
  const {page,errors}=await openTestApp(t);
- await page.locator('#side [data-henry-open="project"]').click();
+ await page.locator('#top [data-henry-open]').click();
+ await page.locator('[data-henry-env="project"]').click();
  const company=page.getByRole('combobox',{name:'Empresa do projeto'});
  const project=page.getByRole('combobox',{name:'Projeto da conversa'});
  await company.selectOption('qa-two');
