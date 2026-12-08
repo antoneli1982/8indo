@@ -1,7 +1,7 @@
 'use strict';
 
 const henryThreads=new Map(),henryLastContext=new Map();
-const henryView={thread:null,unsubscribe:null,opener:null,invitation:'',menu:false,stage:null,voice:null};
+const henryView={thread:null,unsubscribe:null,opener:null,invitation:'',menu:false,stage:null,voice:null,environment:'personal'};
 function henryTab(){
  return '<button type="button" class="henry-tab" data-henry-open="top" aria-haspopup="dialog" aria-controls="henry-chat" aria-expanded="false"><img src="henry-blink.svg" alt=""><span>Henry 8D</span></button>';
 }
@@ -34,18 +34,21 @@ function ensureHenryDialog(){
    e.preventDefault();if(!henryView.thread?.pending)$('#henry-compose').requestSubmit();
   }
  };
+ document.querySelectorAll('[data-henry-env]').forEach(b=>b.onclick=()=>{if(b.dataset.henryEnv==='personal'){henryView.pickCompany=false;selectHenryThread(null)}else changeHenryEnvironment('project')});
  $('#henry-company-pick').onchange=async e=>{
   const select=e.currentTarget,id=select.value,t=henryView.thread;
-  if(!id||!t||henryView.loadingCompany)return;
+  if(!id||henryView.loadingCompany)return;
   henryView.loadingCompany=true;updateHenryStatus();
   try{
    await openTenant(id);
-   selectHenryThread(null);
+   henryView.pickCompany=false;
+   const first=list()[0];
+   if(first)selectHenryThread(first);else showHenryProjectPicker();
    henryView.opener=document.querySelector('#top [data-henry-open]');
-  }catch(error){t.error=error.message||'Falha ao carregar projetos. Selecione a empresa novamente.';select.value=tenant?.id||''}
-  finally{henryView.loadingCompany=false;updateHenryStatus();$('#henry-scope').focus()}
+  }catch(error){if(t)t.error=error.message||'Falha ao carregar projetos. Selecione a empresa novamente.';select.value=tenant?.id||''}
+  finally{henryView.loadingCompany=false;updateHenryStatus();if(!$('#henry-input').disabled)$('#henry-scope').focus()}
  };
- $('#henry-scope').onchange=e=>{selectHenryThread(list().find(p=>p.id===e.target.value)||null);$('#henry-input').focus()};
+ $('#henry-scope').onchange=e=>{const p=list().find(x=>x.id===e.target.value);if(p){selectHenryThread(p);$('#henry-input').focus()}else showHenryProjectPicker()};
  $('.henry-mode').onclick=()=>{henryView.menu=!henryView.menu;updateHenryModelUI()};
  $('#henry-load').onclick=()=>void loadHenryModel();
  $('#henry-log').onclick=e=>{
@@ -164,32 +167,72 @@ function observeOpenHenry(t,older=false){
 function selectHenryThread(p,invitation='',stageMode=''){
  stopHenryVoice();
  if(henryView.thread)henryView.thread.draft=$('#henry-input').value;
+ henryView.environment=p?'project':'personal';
  const t=getHenryThread(p);henryView.thread=t;henryView.stage=henryStartStage(t,stageMode);henryView.invitation=invitation;
  henryLastContext.set(henryScopeKey({...t.scope,project:null}),t.scope.project);
  const picker=$('#henry-company-pick'),projects=tenant?list():[];
  picker.parentElement.hidden=!henryView.pickCompany;
  if(henryView.pickCompany)picker.innerHTML=opts([['','Selecione a empresa'],...companies.map(c=>[c.id,c.name+' · '+c.code])],tenant?.id||'');
- const options=[['','Conversa pessoal'],...projects.map(z=>[z.id,z.code+' · '+z.title])];
+ const options=[['','Selecione um projeto'],...projects.map(z=>[z.id,z.code+' · '+z.title])];
  const hint=$('#henry-project-hint');
  hint.textContent=tenant?(projects.length?'':'Esta empresa ainda não tem projetos cadastrados.'):(companies.length?'Escolha a empresa para ver os projetos.':'Nenhuma empresa disponível.');
  hint.hidden=!hint.textContent;
  $('#henry-scope').innerHTML=opts(options,t.scope.project||'');
+ $('#henry-input').disabled=false;$('#henry-new').disabled=false;
+ updateHenryEnvironmentUI();
  $('#henry-input').value=t.draft;$('#henry-input').style.height='auto';
  drawHenry(t,'bottom');observeOpenHenry(t);
  for(const [id,item] of t.outbox)if(item.state==='retry')void syncHenry(t,id);
 }
+function showHenryProjectPicker(){
+ if(henryView.thread)henryView.thread.draft=$('#henry-input').value;
+ henryView.unsubscribe?.();henryView.unsubscribe=null;henryView.thread=null;henryView.stage=null;henryView.invitation='';
+ henryView.environment='project';
+ const company=$('#henry-company-pick'),projects=tenant?list():[];
+ company.parentElement.hidden=!henryView.pickCompany;
+ if(henryView.pickCompany)company.innerHTML=opts([['','Selecione a empresa'],...companies.map(x=>[x.id,x.name+' · '+x.code])],tenant?.id||'');
+ $('#henry-scope').innerHTML=opts([['','Selecione um projeto'],...projects.map(x=>[x.id,x.code+' · '+x.title])],'');
+ $('#henry-project-hint').textContent=tenant?(projects.length?'Selecione um projeto para abrir a conversa da equipe.':'Esta empresa ainda não tem projetos cadastrados.'):(companies.length?'Selecione uma empresa e depois um projeto.':'Nenhuma empresa disponível.');
+ $('#henry-project-hint').hidden=false;
+ $('#henry-stage-settings').hidden=true;
+ $('#henry-log').innerHTML='<div class="henry-empty"><h3>Conversa por projeto</h3><p>Escolha um projeto para abrir o histórico compartilhado da equipe.</p></div>';
+ $('#henry-input').value='';$('#henry-input').disabled=true;$('#henry-new').disabled=true;$('.henry-send').disabled=true;
+ $('#henry-status').textContent='Selecione empresa e projeto para continuar.';
+ updateHenryEnvironmentUI();
+}
+function updateHenryEnvironmentUI(){
+ const personal=henryView.environment!=='project',scope=$('#henry-scope'),company=$('#henry-company-pick');
+ document.querySelectorAll('[data-henry-env]').forEach(b=>b.setAttribute('aria-selected',String((b.dataset.henryEnv==='personal')===personal)));
+ $('#henry-title').textContent=personal?'Henry 8D · Pessoal':'Henry 8D · Projeto';
+ $('.henry-context').hidden=personal;
+ company.parentElement.hidden=personal||!henryView.pickCompany;
+ $('#henry-project-hint').hidden=personal||!!henryView.thread?.scope.project;
+ $('#henry-new').textContent=personal?'＋ Nova conversa pessoal':'＋ Nova conversa no projeto';
+ $('#henry-new').title=personal?'Inicia outra conversa pessoal e mantém a anterior no histórico.':'Inicia outra conversa neste projeto e mantém a anterior no histórico.';
+ document.querySelectorAll('[data-henry-open="personal"]').forEach(b=>b.classList.toggle('active',personal));
+ document.querySelectorAll('[data-henry-open="project"]').forEach(b=>b.classList.toggle('active',!personal));
+ if(scope)scope.disabled=!!henryView.loadingCompany;
+}
+function changeHenryEnvironment(environment){
+ if(environment==='personal'){henryView.pickCompany=false;selectHenryThread(null);return}
+ const existing=henryView.thread?.project?henryView.thread.project:tenant&&!document.body.classList.contains('portal')&&['project','tool','reports'].includes(screen)?selected():null;
+ henryView.pickCompany=!tenant&&operator?.master;
+ if(existing){selectHenryThread(existing);return}
+ showHenryProjectPicker();
+}
 function openHenry(button){
  if(!operator)return;ensureHenryDialog();
  const dialog=$('#henry-chat');if(dialog.open){$('#henry-input').focus();return}
+ const mode=button.dataset.henryOpen;
  const projectScreen=tenant&&!document.body.classList.contains('portal')&&['project','tool','reports'].includes(screen);
  const previous=henryLastContext.get(henryScopeKey(henryScope(null)));
- const p=projectScreen?selected():tenant?list().find(x=>x.id===previous):null;
- const mode=button.dataset.henryOpen;
+ const p=mode==='personal'||mode==='top'?null:projectScreen?selected():mode==='stage'||mode==='stage-fill'?tenant?list().find(x=>x.id===previous)||null:null:null;
  const invitation=mode==='stage-fill'?'Conte o que aconteceu ou escolha um campo acima. Vou preparar o texto para você conferir antes de salvar.':mode==='stage'&&p?henryNeed(p,stage)||'Qual ponto desta etapa você quer discutir?':'';
  henryView.pickCompany=!tenant&&operator.master;henryView.opener=button;henryView.menu=false;dialog.showModal();
  document.querySelectorAll('.henry-tab').forEach(b=>b.setAttribute('aria-expanded','true'));
- selectHenryThread(p,invitation,mode);updateHenryModelUI();void probeHenryModel();
- if(!matchMedia('(pointer:coarse)').matches)$('#henry-input').focus();
+ if(mode==='project'&&!p)showHenryProjectPicker();else selectHenryThread(p,invitation,mode);
+ updateHenryModelUI();void probeHenryModel();
+ if(!matchMedia('(pointer:coarse)').matches&&!$('#henry-input').disabled)$('#henry-input').focus();
 }
 async function syncHenry(t,id){
  const item=t.outbox.get(id);if(!item||item.state==='saving')return;
