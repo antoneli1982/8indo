@@ -87,8 +87,6 @@ async function openTestApp(t) {
 
 test('uma única aba mantém conversa, projeto e formulário no desktop e no celular',{timeout:120000},async t=>{
  const {page, errors, searches} = await openTestApp(t);
- await page.locator('#side [data-henry-open="personal"]').waitFor({state:'visible'});
- await page.locator('#side [data-henry-open="project"]').waitFor({state:'visible'});
  const top=page.locator('#top [data-henry-open="top"]'),chat=page.locator('#henry-chat');
  const close=()=>chat.locator('.henry-close').click();
  async function ask(q,expected,mobile=false){
@@ -105,7 +103,10 @@ test('uma única aba mantém conversa, projeto e formulário no desktop e no cel
  await page.waitForFunction(()=>Object.keys(localStorage).filter(k=>k.startsWith('8indo.henry.personal')).length===3);
  await close();await page.reload();await top.click();
  assert.equal(await chat.locator('.henry-line.mine').count(),3);await close();
- await page.locator('[data-portal="open"][data-id="qa-company"]').click();await top.click();
+ await page.locator('[data-portal="open"][data-id="qa-company"]').click();
+ await page.locator('#side [data-henry-open="personal"]').waitFor({state:'visible'});
+ await page.locator('#side [data-henry-open="project"]').waitFor({state:'visible'});
+ await top.click();
  await chat.locator('[data-henry-env="project"]').click();
  assert.equal(await chat.locator('.henry-line.mine').count(),0);
  await chat.locator('#henry-scope').selectOption('qa-project');
@@ -551,16 +552,12 @@ test('Henry aplica propostas das cinco ferramentas no projeto escolhido', async 
  assert.deepEqual(errors,[]);
 });
 
-test('seleciona empresa e projeto pelo Henry no painel Master', async t=>{
+test('Henry por projeto fica separado no menu e abre o projeto escolhido', async t=>{
  const {page,errors}=await openTestApp(t);
- await page.locator('#top [data-henry-open]').click();
- await page.locator('[data-henry-env="project"]').click();
- const company=page.getByRole('combobox',{name:'Empresa do projeto'});
+ await page.locator('[data-portal="open"][data-id="qa-company"]').click();
+ await page.locator('#side [data-henry-open="project"]').waitFor({state:'visible'});
+ await page.locator('#side [data-henry-open="project"]').click();
  const project=page.getByRole('combobox',{name:'Projeto da conversa'});
- await company.selectOption('qa-two');
- await page.getByText('Esta empresa ainda não tem projetos cadastrados.').waitFor();
- assert.equal(await project.locator('option').count(),1);
- await company.selectOption('qa-company');
  await project.selectOption('qa-project');
  await page.locator('#henry-input').fill('Adicionar mais causas ao Ishikawa da D4');
  await page.locator('.henry-send').click();
