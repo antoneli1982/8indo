@@ -125,6 +125,7 @@ test('uma única aba mantém conversa, projeto e formulário no desktop e no cel
  await page.locator('[data-henry-open="stage"]').click();
  assert.equal(await page.locator('dialog[open]').count(),1);await close();
  await page.setViewportSize({width:320,height:690});await top.click();
+ await chat.locator('[data-henry-env="project"]').click();
  assert.ok(await chat.evaluate(el=>{const b=el.getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1}));
  await ask('Quem lidera o projeto?','Ana Martins',true);
  await close();assert.equal(await field.inputValue(),'Rascunho local em andamento');
