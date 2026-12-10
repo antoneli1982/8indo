@@ -10,7 +10,7 @@ const PLAN_HELP = [
   'Qual o custo previsto? Informe valor e moeda. Se faltar orçamento, use “A apurar”.'
 ];
 
-function planMatrix(rows, title, editable = false) {
+function planMatrix(rows, title, editable = false, showGuide = true) {
   const english = ['What', 'Why', 'Where', 'When', 'Who', 'How', 'How much'];
   const headers = PLAN_KEYS.map((label, i) =>
     `<th scope="col"><small lang="en" aria-hidden="true">${english[i]}</small>${esc(label)}</th>`
@@ -29,7 +29,7 @@ function planMatrix(rows, title, editable = false) {
   }).join('');
   return `<section class="plan-sheet">
     <div class="plan-sheet-head"><h3>${ico('list', 18)}Matriz 5W2H</h3><span>${rows.length} ${rows.length === 1 ? 'ação' : 'ações'}</span></div>
-    <details class="plan-guide"><summary>Como preencher o 5W2H</summary><dl>${PLAN_KEYS.map((label,i)=>`<dt>${esc(label)}</dt><dd>${esc(PLAN_HELP[i])}</dd>`).join('')}</dl></details>
+    ${showGuide ? `<details class="plan-guide"><summary>Como preencher o 5W2H</summary><dl>${PLAN_KEYS.map((label,i)=>`<dt>${esc(label)}</dt><dd>${esc(PLAN_HELP[i])}</dd>`).join('')}</dl></details>` : ''}
     <div class="plan-scroll" tabindex="0" role="region" aria-label="${attr('Colunas do 5W2H de '+title)}">
       <table class="plan-table" aria-label="${attr('Matriz 5W2H de '+title)}">
         <colgroup><col class="plan-what"><col class="plan-why"><col class="plan-where"><col class="plan-when"><col class="plan-who"><col class="plan-how"><col class="plan-cost"><col class="plan-state"></colgroup>

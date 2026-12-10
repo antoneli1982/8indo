@@ -49,7 +49,7 @@ const TOOL_EXAMPLES={
 function toolExample(type){
  const example=TOOL_EXAMPLES[type];if(!example)return '';
  const values=Object.fromEntries(example.fields);
- const fields=type==='plan'?planMatrix([{vals:PLAN_KEYS.map(k=>values[k]),status:values['Situação']}], 'Exemplo didático'):
+ const fields=type==='plan'?planMatrix([{vals:PLAN_KEYS.map(k=>values[k]),status:values['Situação']}], 'Exemplo didático', false, false):
     example.fields.map(([label,value])=>`<div class="breakword"><b>${esc(label)}</b><p>${esc(value)}</p></div>`).join('');
  return `<details class="research tool-detail" data-tool-example="${attr(type)}"><summary>Ver exemplo preenchido · ${esc(TOOL[type].name)}</summary><div class="stack"><p><b>Exemplo didático: arqueamento de embalagens vazias.</b> Dados, nomes, valores e resultados são fictícios. Consulte para aprender a preencher; os registros do seu projeto permanecem separados.</p><p><b>Quando usar:</b> ${esc(example.when)}</p><p>${esc(example.how)}</p>${fields}<p class="tip">${esc(example.next)}</p></div></details>`;
 }

@@ -1527,7 +1527,7 @@ const PLAN_HELP = [
   'Qual o custo previsto? Informe valor e moeda. Se faltar orçamento, use “A apurar”.'
 ];
 
-function planMatrix(rows, title, editable = false) {
+function planMatrix(rows, title, editable = false, showGuide = true) {
   const english = ['What', 'Why', 'Where', 'When', 'Who', 'How', 'How much'];
   const headers = PLAN_KEYS.map((label, i) =>
     `<th scope="col"><small lang="en" aria-hidden="true">${english[i]}</small>${esc(label)}</th>`
@@ -1546,7 +1546,7 @@ function planMatrix(rows, title, editable = false) {
   }).join('');
   return `<section class="plan-sheet">
     <div class="plan-sheet-head"><h3>${ico('list', 18)}Matriz 5W2H</h3><span>${rows.length} ${rows.length === 1 ? 'ação' : 'ações'}</span></div>
-    <details class="plan-guide"><summary>Como preencher o 5W2H</summary><dl>${PLAN_KEYS.map((label,i)=>`<dt>${esc(label)}</dt><dd>${esc(PLAN_HELP[i])}</dd>`).join('')}</dl></details>
+    ${showGuide ? `<details class="plan-guide"><summary>Como preencher o 5W2H</summary><dl>${PLAN_KEYS.map((label,i)=>`<dt>${esc(label)}</dt><dd>${esc(PLAN_HELP[i])}</dd>`).join('')}</dl></details>` : ''}
     <div class="plan-scroll" tabindex="0" role="region" aria-label="${attr('Colunas do 5W2H de '+title)}">
       <table class="plan-table" aria-label="${attr('Matriz 5W2H de '+title)}">
         <colgroup><col class="plan-what"><col class="plan-why"><col class="plan-where"><col class="plan-when"><col class="plan-who"><col class="plan-how"><col class="plan-cost"><col class="plan-state"></colgroup>
@@ -1735,7 +1735,7 @@ const TOOL_EXAMPLES={
 function toolExample(type){
  const example=TOOL_EXAMPLES[type];if(!example)return '';
  const values=Object.fromEntries(example.fields);
- const fields=type==='plan'?planMatrix([{vals:PLAN_KEYS.map(k=>values[k]),status:values['Situação']}], 'Exemplo didático'):
+ const fields=type==='plan'?planMatrix([{vals:PLAN_KEYS.map(k=>values[k]),status:values['Situação']}], 'Exemplo didático', false, false):
     example.fields.map(([label,value])=>`<div class="breakword"><b>${esc(label)}</b><p>${esc(value)}</p></div>`).join('');
  return `<details class="research tool-detail" data-tool-example="${attr(type)}"><summary>Ver exemplo preenchido · ${esc(TOOL[type].name)}</summary><div class="stack"><p><b>Exemplo didático: arqueamento de embalagens vazias.</b> Dados, nomes, valores e resultados são fictícios. Consulte para aprender a preencher; os registros do seu projeto permanecem separados.</p><p><b>Quando usar:</b> ${esc(example.when)}</p><p>${esc(example.how)}</p>${fields}<p class="tip">${esc(example.next)}</p></div></details>`;
 }
