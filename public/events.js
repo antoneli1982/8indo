@@ -60,6 +60,18 @@ async function clickAction(a,v){
  if(a==='stat'){if(v==='open'||v==='closed'){nav('projects');statusFilter=v==='open'?'Em andamento':'Encerrados';render()}else{actionFilter=v;nav('actions')}return}
  if(a==='openRow'){const [pid,tid,rid]=v.split('/');setActive(list().find(z=>z.id===pid));toolId=tid;const t=getTool(selected());stage=t.stage;nav('tool');rowForm(t,rid);return}
  if(a==='strapExample'){if(!tenant)throw Error('Abra uma empresa primeiro.');const title='Falhas no arqueamento de embalagens vazias';let n=records.find(z=>z.henryOrigin?.kind==='example'&&z.henryOrigin?.template==='strapping-v1');if(!n){n=buildHenryProject({kind:'example',topic:title},[],null,'Exemplo 8D sobre '+title,operator.login);n.henryOrigin.template='strapping-v1';await saveProject(n);records.push(n)}mode='real';setActive(n);stage=0;nav('project');return}
+ if(a==='deleteProject'||a==='confirmDeleteProject'){
+  const target=records.find(project=>project.id===v);
+  if(!target||!tenant)throw Error('Projeto indisponível.');
+  if(a==='deleteProject'){
+   modal('Excluir projeto?',`<p><strong>${esc(target.code)} · ${esc(target.title)}</strong></p><p>A exclusão é definitiva e inclui as disciplinas, as ferramentas e o relatório deste projeto.</p><div class="formend">${btn('Cancelar','close')}${btn('Excluir projeto','confirmDeleteProject','','danger',target.id)}</div>`);
+   return;
+  }
+  await cloudProjects(tenant.id,target,true);
+  records=records.filter(project=>project.id!==target.id);
+  if(activeId===target.id){activeId='';toolId='';stage=0}
+  close();nav('projects');toast('Projeto excluído.');return;
+ }
  if(a==='new'){projectForm();return}if(a==='guide'){guide();return}
  if(a==='portable'){const dl=document.createElement('a');dl.href=location.protocol==='file:'?location.href:'8-IN-DO.html';dl.download='8-IN-DO.html';dl.click();return}
  if(a==='import'){pickFile('.json,application/json',async file=>{const parsed=JSON.parse(await file.text());if(parsed?.format!=='8indo-project'||parsed.version!==1)throw Error('Escolha um backup de projeto do 8 IN DO.');const n=cleanImport(parsed.project);await saveProject(n);records.push(n);mode='real';pref('mode',mode);setActive(n);stage=current(n);nav('project');toast('Backup importado como uma nova cópia.')});return}

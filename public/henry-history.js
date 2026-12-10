@@ -31,7 +31,7 @@ function observeHenry(scope,limit,receive,failed){
  }
  const ref=firebase.database().ref('companies/'+scope.company+'/projects/'+scope.project);
  const listener=ref.on('value',snap=>{
-  try{const row=snap.val();if(!row)throw Error('Projeto indisponível.');const p=JSON.parse(row.body);receive(p.chats||[],p)}catch(e){failed(e)}
+  try{const row=snap.val();if(!row||row.deleted)throw Error('Projeto indisponível.');const p=JSON.parse(row.body);receive(p.chats||[],p)}catch(e){failed(e)}
  },failed);
  return ()=>ref.off('value',listener);
 }
@@ -48,7 +48,7 @@ async function saveHenryTurn(scope,turn){
  try{
   await ref.get();
   const transaction=await ref.transaction(current=>{
-   if(!current)return;
+   if(!current||current.deleted)return;
    const p=JSON.parse(current.body);
    if((p.chats||[]).some(c=>c.id===turn.id))return;
    p.chats=[...(p.chats||[]),turn];p.rev=current.rev+1;p.updated=stamp();
@@ -56,7 +56,7 @@ async function saveHenryTurn(scope,turn){
   },undefined,false);
   row=(transaction.committed?transaction.snapshot:await ref.get()).val();
  }finally{ref.off('value',keepCached)}
- if(!row)throw Error('O projeto ficou indisponível.');
+ if(!row||row.deleted)throw Error('O projeto ficou indisponível.');
  const saved=JSON.parse(row.body);
  if(!saved.chats.some(c=>c.id===turn.id))throw Error('A mensagem ainda não foi sincronizada.');
  if(tenant?.id!==scope.company||firebase.auth().currentUser?.uid!==scope.uid)return;

@@ -188,7 +188,7 @@ body:has(.reg-page){font-family:Montserrat,"Segoe UI",sans-serif}
 </style>
 <meta name="description" content="Investigue problemas e acompanhe ações de qualidade com Henry 8D."><link rel="canonical" href="https://8indo.unismartsolution.com.br/"><meta property="og:site_name" content="8 IN DO"><meta property="og:image:type" content="image/jpeg"><meta property="og:type" content="website"><meta property="og:locale" content="pt_BR"><meta property="og:title" content="8 IN DO · 8D em ação"><meta property="og:description" content="Investigue problemas e acompanhe ações de qualidade com Henry 8D."><meta property="og:url" content="https://8indo.unismartsolution.com.br/"><meta property="og:image" content="https://8indo.unismartsolution.com.br/compartilhar.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="8 IN DO com o retrato de Henry 8D"><meta name="twitter:card" content="summary_large_image">
 <style data-source="public/henry-chat.css">
-@font-face{font-family:HenryMontserrat;src:url("montserrat-latin.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap}
+@font-face{font-family:HenryMontserrat;src:url("https://8indo.unismartsolution.com.br/montserrat-latin.woff2") format("woff2");font-style:normal;font-weight:100 900;font-display:swap}
 .henry-tab{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:4px 13px 4px 5px;flex:none;border:1px solid #397397;border-radius:30px;background:linear-gradient(115deg,#0c233a,#124468);box-shadow:0 2px 7px #0c233a19;color:#fff;font:650 .86rem HenryMontserrat,system-ui,sans-serif;white-space:nowrap}
 .henry-tab:hover,.henry-tab[aria-expanded=true]{background:#123f68;border-color:#59bfd8}
 .henry-tab img,.henry-head img{object-fit:cover;border-radius:50%;background:#092138}.henry-tab img{width:31px;height:31px}
@@ -1488,7 +1488,7 @@ function statistic(n,label,icon,color){const dest={folder:'open',list:'pending',
 function diagram(){return `<svg class="hero-art" viewBox="0 0 310 170" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g stroke="#96cbff" opacity=".35" fill="none"><path d="M36 134h232M52 26v120" stroke-dasharray="2 5"/><circle cx="163" cy="82" r="63" stroke-dasharray="2 5"/><circle cx="163" cy="82" r="73" opacity=".35"/></g><g fill="none" stroke="#b4deff" stroke-width="1.7"><path d="m166 34 48 25v50l-48 27-47-27V59zm0 52 48-27m-48 27-47-27m47 27v50"/><path d="m142 47 48 26v18l-12 7V79l-47-26" fill="#a5d9ff33"/><path d="m125 100 17 9m-17-4 12 7"/><path d="m120 74-27-15H66m148 32 23-13h31m-115 53-17 15H99" stroke-dasharray="3 3"/></g><g fill="#cae7ff"><circle cx="66" cy="59" r="3"/><circle cx="269" cy="78" r="3"/><circle cx="98" cy="146" r="3"/></g><g fill="none" stroke="#87bfff" opacity=".7"><path d="M87 34v-9h12m135 109v9h-12M65 115h9m-4-4v9m177-77h8m-4-4v8"/></g></svg>`}
 function tracker(p){return `<div class="track" aria-hidden="true">${p.steps.map((s,i)=>`<i class="${s.done?'y':i===current(p)?'now':''}"></i>`).join('')}</div>`}
 function priority(p){return tag(p.priority,p.priority==='Alta'?'orange':p.priority==='Crítica'?'red':'blue')}
-function projectTable(ps){return ps.length?`<div class="tablebox"><table class="ptable"><thead><tr><th>Projeto</th><th>Etapa</th><th>Prioridade</th><th>Progresso</th></tr></thead><tbody>${ps.map(p=>`<tr class="click" data-a="open" data-v="${p.id}"><td><button type="button" class="pnamebtn" data-a="open" data-v="${p.id}"><span class="code">${esc(p.code)}</span><span class="tname">${esc(p.title)}</span></button></td><td>${tag(p.henryOrigin?.kind==='example'?'Exemplo':done(p)===8?'Encerrado':'D'+(current(p)+1),p.henryOrigin?.kind==='example'?'violet':done(p)===8?'green':'neutral')}</td><td>${priority(p)}</td><td><div class="meter"><small>${done(p)} de 8</small>${tracker(p)}</div></td></tr>`).join('')}</tbody></table></div>`:empty('Nenhum projeto nesta seleção.')}
+function projectTable(ps){const manage=screen==='projects';return ps.length?`<div class="tablebox"><table class="ptable"><thead><tr><th>Projeto</th><th>Etapa</th><th>Prioridade</th><th>Progresso</th>${manage?'<th>Ações</th>':''}</tr></thead><tbody>${ps.map(p=>`<tr class="click" data-a="open" data-v="${p.id}"><td><button type="button" class="pnamebtn" data-a="open" data-v="${p.id}"><span class="code">${esc(p.code)}</span><span class="tname">${esc(p.title)}</span></button></td><td>${tag(p.henryOrigin?.kind==='example'?'Exemplo':done(p)===8?'Encerrado':'D'+(current(p)+1),p.henryOrigin?.kind==='example'?'violet':done(p)===8?'green':'neutral')}</td><td>${priority(p)}</td><td><div class="meter"><small>${done(p)} de 8</small>${tracker(p)}</div></td>${manage?`<td>${btn('Excluir','deleteProject','','',p.id)}</td>`:''}</tr>`).join('')}</tbody></table></div>`:empty('Nenhum projeto nesta seleção.')}
 function dashboard(){
  const portfolio=list(),ps=portfolio.filter(p=>p.henryOrigin?.kind!=='example'),open=ps.filter(p=>done(p)<8),as=ps.flatMap(actions),pending=as.filter(x=>x.r.status!=='Concluída'),late=pending.filter(x=>x.r.vals[3]&&x.r.vals[3]<day()),p=(open.find(x=>x.id===activeId)||open[0]||ps[0]||portfolio.at(-1));
  const groups=[['D1–D2','Definição',0,2],['D3–D4','Investigação',2,4],['D5–D6','Correção',4,6],['D7–D8','Prevenção',6,8]];
@@ -1907,7 +1907,7 @@ function rowForm(t,id){
  if(t.type==='check'){title='verificação';fields=areaField('Ponto de verificação','label',r?.label,true)+select('Resultado','status',['Pendente','Conforme','Não conforme'],r?.status)+areaField('Evidência ou medição','evidence',r?.evidence)}
  modal(verb+' '+title,formShell('row',toolExample(t.type)+fields,'Salvar registro',`data-row="${attr(r?.id||'')}"`));
 }
-function teamForm(p){modal('Equipe do projeto',`<div class="stack">${p.members.map((m,i)=>`<div class="row between"><div><b>${esc(m.name)}</b><p class="hint">${esc(m.role)}</p></div>${i?btn('Remover','removeMember','','',m.id):tag('Líder','blue')}</div>`).join('')}<div class="hr"></div><div class="row"><img class="avatar" src="henry-blink.svg" alt=""><div class="grow"><b>Henry 8D</b><p class="hint">Consultor virtual offline</p></div>${btn(p.ford?'Retirar do time':'Incluir no time','ford','team')}</div><div class="hr"></div>${formShell('member',input('Nome do integrante','name','','text',true)+input('Função na investigação','role','','text',true),'Adicionar integrante')}</div>`)}
+function teamForm(p){modal('Equipe do projeto',`<div class="stack">${p.members.map((m,i)=>`<div class="row between"><div><b>${esc(m.name)}</b><p class="hint">${esc(m.role)}</p></div>${i?btn('Remover','removeMember','','',m.id):tag('Líder','blue')}</div>`).join('')}<div class="hr"></div><div class="row"><img class="avatar" src="https://8indo.unismartsolution.com.br/henry-blink.svg" alt=""><div class="grow"><b>Henry 8D</b><p class="hint">Consultor virtual offline</p></div>${btn(p.ford?'Retirar do time':'Incluir no time','ford','team')}</div><div class="hr"></div>${formShell('member',input('Nome do integrante','name','','text',true)+input('Função na investigação','role','','text',true),'Adicionar integrante')}</div>`)}
 function reopening(p,i){for(let j=i;j<8;j++){p.steps[j].done=false;p.steps[j].review=''}}
 function stageValues(form){return Object.fromEntries(STAGES[Number(form.dataset.stage)].fields.map((_,i)=>[i,form.elements['f'+i].value.trim()]))}
 function whyValues(f){return {track:f.elements.track.value,answers:Array.from({length:5},(_,i)=>f.elements['a'+i].value.trim()),test:f.elements.test.value.trim(),conclusion:f.elements.conclusion.value.trim(),verdict:f.elements.verdict.value}}
@@ -2242,6 +2242,18 @@ async function clickAction(a,v){
  if(a==='stat'){if(v==='open'||v==='closed'){nav('projects');statusFilter=v==='open'?'Em andamento':'Encerrados';render()}else{actionFilter=v;nav('actions')}return}
  if(a==='openRow'){const [pid,tid,rid]=v.split('/');setActive(list().find(z=>z.id===pid));toolId=tid;const t=getTool(selected());stage=t.stage;nav('tool');rowForm(t,rid);return}
  if(a==='strapExample'){if(!tenant)throw Error('Abra uma empresa primeiro.');const title='Falhas no arqueamento de embalagens vazias';let n=records.find(z=>z.henryOrigin?.kind==='example'&&z.henryOrigin?.template==='strapping-v1');if(!n){n=buildHenryProject({kind:'example',topic:title},[],null,'Exemplo 8D sobre '+title,operator.login);n.henryOrigin.template='strapping-v1';await saveProject(n);records.push(n)}mode='real';setActive(n);stage=0;nav('project');return}
+ if(a==='deleteProject'||a==='confirmDeleteProject'){
+  const target=records.find(project=>project.id===v);
+  if(!target||!tenant)throw Error('Projeto indisponível.');
+  if(a==='deleteProject'){
+   modal('Excluir projeto?',`<p><strong>${esc(target.code)} · ${esc(target.title)}</strong></p><p>A exclusão é definitiva e inclui as disciplinas, as ferramentas e o relatório deste projeto.</p><div class="formend">${btn('Cancelar','close')}${btn('Excluir projeto','confirmDeleteProject','','danger',target.id)}</div>`);
+   return;
+  }
+  await cloudProjects(tenant.id,target,true);
+  records=records.filter(project=>project.id!==target.id);
+  if(activeId===target.id){activeId='';toolId='';stage=0}
+  close();nav('projects');toast('Projeto excluído.');return;
+ }
  if(a==='new'){projectForm();return}if(a==='guide'){guide();return}
  if(a==='portable'){const dl=document.createElement('a');dl.href=location.href;dl.download='8-IN-DO.html';dl.click();return}
  if(a==='import'){pickFile('.json,application/json',async file=>{const parsed=JSON.parse(await file.text());if(parsed?.format!=='8indo-project'||parsed.version!==1)throw Error('Escolha um backup de projeto do 8 IN DO.');const n=cleanImport(parsed.project);await saveProject(n);records.push(n);mode='real';pref('mode',mode);setActive(n);stage=current(n);nav('project');toast('Backup importado como uma nova cópia.')});return}
@@ -2343,16 +2355,25 @@ async function registerClient(route,v){
  }
  });
 }
-async function cloudProjects(id,p){
+async function cloudProjects(id,p,remove=false){
  const db=firebase.database().ref('companies/'+id);
- if(!p)return Object.values((await db.child('projects').get()).val()||{}).map(row=>JSON.parse(row.body));
+ if(!p)return Object.values((await db.child('projects').get()).val()||{}).filter(row=>!row.deleted).map(row=>JSON.parse(row.body));
  const ref=db.child('projects/'+p.id);
  const conflict='Este projeto foi atualizado em outra tela. Copie o que deseja manter e atualize a página para ver a versão salva.';
  // O SDK descarta o cache de get() quando não há uma escuta ativa neste projeto.
  const keepCached=ref.on('value',()=>{});
  try{
   const previous=(await ref.get()).val();
+  if(previous?.deleted || (remove && !previous))throw Error('Este projeto já foi excluído.');
   if((previous?.rev??0)!==p.rev)throw Error(conflict);
+  if(remove){
+   const result=await ref.transaction(current=>{
+    if(!current || current.deleted || current.rev!==p.rev)return;
+    return {num:current.num,rev:current.rev+1,deleted:true,body:'{}'};
+   },undefined,false);
+   if(!result.committed)throw Error(conflict);
+   return;
+  }
   const num=previous?.num??(await db.child('sequence').transaction(n=>(n||0)+1)).snapshot.val();
   const update={rev:p.rev+1,code:'8D-'+String(num).padStart(3,'0'),updated:new Date().toISOString()};
   const row={num,rev:update.rev,body:JSON.stringify({...p,...update})};
@@ -3623,7 +3644,7 @@ function observeHenry(scope,limit,receive,failed){
  }
  const ref=firebase.database().ref('companies/'+scope.company+'/projects/'+scope.project);
  const listener=ref.on('value',snap=>{
-  try{const row=snap.val();if(!row)throw Error('Projeto indisponível.');const p=JSON.parse(row.body);receive(p.chats||[],p)}catch(e){failed(e)}
+  try{const row=snap.val();if(!row||row.deleted)throw Error('Projeto indisponível.');const p=JSON.parse(row.body);receive(p.chats||[],p)}catch(e){failed(e)}
  },failed);
  return ()=>ref.off('value',listener);
 }
@@ -3640,7 +3661,7 @@ async function saveHenryTurn(scope,turn){
  try{
   await ref.get();
   const transaction=await ref.transaction(current=>{
-   if(!current)return;
+   if(!current||current.deleted)return;
    const p=JSON.parse(current.body);
    if((p.chats||[]).some(c=>c.id===turn.id))return;
    p.chats=[...(p.chats||[]),turn];p.rev=current.rev+1;p.updated=stamp();
@@ -3648,7 +3669,7 @@ async function saveHenryTurn(scope,turn){
   },undefined,false);
   row=(transaction.committed?transaction.snapshot:await ref.get()).val();
  }finally{ref.off('value',keepCached)}
- if(!row)throw Error('O projeto ficou indisponível.');
+ if(!row||row.deleted)throw Error('O projeto ficou indisponível.');
  const saved=JSON.parse(row.body);
  if(!saved.chats.some(c=>c.id===turn.id))throw Error('A mensagem ainda não foi sincronizada.');
  if(tenant?.id!==scope.company||firebase.auth().currentUser?.uid!==scope.uid)return;
@@ -3723,6 +3744,7 @@ async function commitHenryCreation(t,choice){
   const ref=firebase.database().ref('companies/'+company+'/projects/'+p.id);
   async function existing(){
    const row=(await ref.get()).val();if(!row)return null;
+   if(row.deleted)throw Error('Este projeto foi excluído.');
    const restored=JSON.parse(row.body);
    if(restored.id!==p.id||restored.henryOrigin?.requestId!==job.turn.id)throw Error('Identificação de projeto divergente.');
    return restored;
@@ -4062,7 +4084,7 @@ function henryStageEdits(form,i,draft){
  return {edits,rates};
 }
 function henryPatchStage(row,i,turn,changes){
- if(!row)throw Error('O projeto não está disponível.');
+ if(!row||row.deleted)throw Error('O projeto não está disponível.');
  const p=JSON.parse(row.body);
  if(!p.ford)throw Error('Henry saiu da equipe deste projeto.');
  const step=p.steps[i],previous=(p.chats||[]).find(x=>x.id===turn.id);
@@ -4168,12 +4190,12 @@ async function dictateHenry(){
 const henryThreads=new Map(),henryLastContext=new Map();
 const henryView={thread:null,unsubscribe:null,opener:null,invitation:'',menu:false,stage:null,voice:null,environment:'personal'};
 function henryTab(){
- return '<button type="button" class="henry-tab" data-henry-open="top" aria-haspopup="dialog" aria-controls="henry-chat" aria-expanded="false"><img src="henry-blink.svg" alt=""><span>Henry 8D</span></button>';
+ return '<button type="button" class="henry-tab" data-henry-open="top" aria-haspopup="dialog" aria-controls="henry-chat" aria-expanded="false"><img src="https://8indo.unismartsolution.com.br/henry-blink.svg" alt=""><span>Henry 8D</span></button>';
 }
 function ensureHenryDialog(){
  if($('#henry-chat'))return;
  const d=document.createElement('dialog');d.id='henry-chat';d.setAttribute('aria-labelledby','henry-title');
- d.innerHTML='<header class="henry-head"><img src="henry-blink.svg" alt=""><div><h2 id="henry-title">Henry 8D</h2><small>Engenharia da qualidade</small></div><div class="henry-head-actions"><button type="button" class="btn" id="henry-new" title="Limpar a tela e começar outra conversa">＋ Nova conversa</button><button type="button" class="henry-close" aria-label="Fechar conversa">×</button></div></header>'+
+ d.innerHTML='<header class="henry-head"><img src="https://8indo.unismartsolution.com.br/henry-blink.svg" alt=""><div><h2 id="henry-title">Henry 8D</h2><small>Engenharia da qualidade</small></div><div class="henry-head-actions"><button type="button" class="btn" id="henry-new" title="Limpar a tela e começar outra conversa">＋ Nova conversa</button><button type="button" class="henry-close" aria-label="Fechar conversa">×</button></div></header>'+
  '<nav class="henry-environments" role="tablist" aria-label="Ambiente de conversa"><button type="button" role="tab" aria-selected="true" data-henry-env="personal">Pessoal · individual</button><button type="button" role="tab" aria-selected="false" data-henry-env="project">Por projeto · equipe</button></nav>'+
  '<section class="henry-settings"><label class="henry-company-field" hidden><span>Empresa</span><select id="henry-company-pick" aria-label="Empresa do projeto"></select></label><div class="henry-settings-row"><label class="henry-context"><span class="henry-project-label">Projeto</span><select id="henry-scope" aria-label="Projeto da conversa"></select></label><button class="henry-mode" type="button" aria-controls="henry-setup"></button></div><p id="henry-project-hint" class="henry-project-hint" hidden></p><div id="henry-stage-settings" class="henry-stage-settings" hidden><strong id="henry-stage-label"></strong><label>Campo <select id="henry-stage-field" aria-label="Campo da etapa"></select></label></div><div class="henry-setup" id="henry-setup" hidden><p id="henry-setup-text"></p><button type="button" class="btn" id="henry-load">Baixar IA local · cerca de 550 MB</button></div></section>'+
  '<div class="henry-log" id="henry-log" role="log" aria-label="Histórico da conversa" aria-live="polite" aria-relevant="additions"></div>'+

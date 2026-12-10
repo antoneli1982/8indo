@@ -59,6 +59,7 @@ async function commitHenryCreation(t,choice){
   const ref=firebase.database().ref('companies/'+company+'/projects/'+p.id);
   async function existing(){
    const row=(await ref.get()).val();if(!row)return null;
+   if(row.deleted)throw Error('Este projeto foi excluído.');
    const restored=JSON.parse(row.body);
    if(restored.id!==p.id||restored.henryOrigin?.requestId!==job.turn.id)throw Error('Identificação de projeto divergente.');
    return restored;

@@ -54,6 +54,12 @@ test('Firebase salva com cache vazio e protege a edição concorrente', {timeout
   assert.equal(saved.rev, 3);
   assert.equal(saved.code, first.code);
   assert.equal(saved.tools[0].rows.length, 1);
+  await assert.rejects(ana(company,current,true),/atualizado em outra tela/);
+  await ana(company,saved,true);
+  assert.equal((await carlos(company)).length,0);
+  await assert.rejects(carlos(company,saved),/excluído/);
+  const next=await ana(company,{id:'novo',title:'Novo',rev:0});
+  assert.equal(next.code,'8D-002');
 });
 
 function openHenryClient(env,uid){

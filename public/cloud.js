@@ -55,16 +55,25 @@ async function registerClient(route,v){
  }
  });
 }
-async function cloudProjects(id,p){
+async function cloudProjects(id,p,remove=false){
  const db=firebase.database().ref('companies/'+id);
- if(!p)return Object.values((await db.child('projects').get()).val()||{}).map(row=>JSON.parse(row.body));
+ if(!p)return Object.values((await db.child('projects').get()).val()||{}).filter(row=>!row.deleted).map(row=>JSON.parse(row.body));
  const ref=db.child('projects/'+p.id);
  const conflict='Este projeto foi atualizado em outra tela. Copie o que deseja manter e atualize a página para ver a versão salva.';
  // O SDK descarta o cache de get() quando não há uma escuta ativa neste projeto.
  const keepCached=ref.on('value',()=>{});
  try{
   const previous=(await ref.get()).val();
+  if(previous?.deleted || (remove && !previous))throw Error('Este projeto já foi excluído.');
   if((previous?.rev??0)!==p.rev)throw Error(conflict);
+  if(remove){
+   const result=await ref.transaction(current=>{
+    if(!current || current.deleted || current.rev!==p.rev)return;
+    return {num:current.num,rev:current.rev+1,deleted:true,body:'{}'};
+   },undefined,false);
+   if(!result.committed)throw Error(conflict);
+   return;
+  }
   const num=previous?.num??(await db.child('sequence').transaction(n=>(n||0)+1)).snapshot.val();
   const update={rev:p.rev+1,code:'8D-'+String(num).padStart(3,'0'),updated:new Date().toISOString()};
   const row={num,rev:update.rev,body:JSON.stringify({...p,...update})};

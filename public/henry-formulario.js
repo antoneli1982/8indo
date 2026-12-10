@@ -63,7 +63,7 @@ function henryStageEdits(form,i,draft){
  return {edits,rates};
 }
 function henryPatchStage(row,i,turn,changes){
- if(!row)throw Error('O projeto não está disponível.');
+ if(!row||row.deleted)throw Error('O projeto não está disponível.');
  const p=JSON.parse(row.body);
  if(!p.ford)throw Error('Henry saiu da equipe deste projeto.');
  const step=p.steps[i],previous=(p.chats||[]).find(x=>x.id===turn.id);
