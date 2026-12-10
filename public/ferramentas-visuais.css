@@ -28,12 +28,25 @@
 .plan-status.is-done { background: var(--tealbg); color: var(--teal); }
 .plan-status.is-active { background: var(--bluebg); color: var(--blue); }
 .reportsec .plan-sheet, .plan-print .plan-sheet { margin-top: 10px; }
-@container (max-width: 53.99rem) {
-  .plan-sheet .plan-scroll-help { display: block; }
-  .plan-table tr > th:first-child { position: sticky; left: 0; z-index: 1; box-shadow: 2px 0 3px #0e254510; }
-}
-@container (max-width: 20rem) {
-  .plan-table tr > th:first-child { position: static; box-shadow: none; }
+@media screen {
+  @container (max-width: 53.99rem) {
+    .plan-scroll { overflow: visible; }
+    .plan-table, .plan-table tbody { display: block; width: 100%; min-width: 0; }
+    .plan-table colgroup { display: none; }
+    .plan-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .plan-table tbody tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); border-top: 2px solid var(--border); }
+    .plan-table tbody :is(th, td) { min-width: 0; padding: .5rem .75rem; border-right: 0; }
+    .plan-table tbody th, .plan-table .plan-empty { grid-column: 1 / -1; }
+    .plan-table tbody :is(th, td)::before { display: block; font-size: .72rem; font-weight: 700; color: var(--muted); }
+    .plan-table tbody tr > :nth-child(1):not(.plan-empty)::before { content: "O quê"; }
+    .plan-table tbody tr > :nth-child(2):not(.plan-empty)::before { content: "Por quê"; }
+    .plan-table tbody tr > :nth-child(3):not(.plan-empty)::before { content: "Onde"; }
+    .plan-table tbody tr > :nth-child(4):not(.plan-empty)::before { content: "Quando"; }
+    .plan-table tbody tr > :nth-child(5):not(.plan-empty)::before { content: "Quem"; }
+    .plan-table tbody tr > :nth-child(6):not(.plan-empty)::before { content: "Como"; }
+    .plan-table tbody tr > :nth-child(7):not(.plan-empty)::before { content: "Quanto custa"; }
+    .plan-table tbody tr > :nth-child(8):not(.plan-empty)::before { content: "Situação"; }
+  }
 }
 @media (pointer: coarse) { .plan-edit { min-height: 44px; } }
 
