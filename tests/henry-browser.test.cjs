@@ -569,3 +569,18 @@ test('Henry por projeto fica separado no menu e abre o projeto escolhido', async
  assert.equal(await project.inputValue(),'qa-project');
  assert.deepEqual(errors,[]);
 });
+
+test('cancelar preserva o projeto e confirmar o exclui da lista após recarregar',async t=>{
+ const {page}=await openTestApp(t);
+ const open=()=>page.getByRole('button',{name:'Abrir painéis'}).first().click();
+ const projects=()=>page.getByRole('button',{name:/^Projetos 8D/}).click();
+ const remove=()=>page.getByRole('button',{name:'Excluir',exact:true}).click();
+ await open();await projects();await remove();
+ assert.match(await page.getByRole('dialog').innerText(),/8D-001/);
+ await page.getByRole('button',{name:'Cancelar'}).click();
+ await remove();
+ await page.getByRole('dialog').getByRole('button',{name:'Excluir projeto',exact:true}).click();
+ await page.getByText('Projeto excluído.',{exact:true}).waitFor();
+ await page.reload();await open();await projects();
+ assert.equal(await page.getByRole('button',{name:'Excluir',exact:true}).count(),0);
+});
