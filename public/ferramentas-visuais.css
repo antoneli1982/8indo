@@ -131,3 +131,6 @@ button.fish-plate:focus-visible { outline: 3px solid white; outline-offset: 2px;
 .plan-guide dt { font-weight: 700; }
 .plan-guide dd { margin: 0 0 .5rem; }
 @media print { .plan-guide { display: none; } }
+
+.reportsec dd { white-space: pre-line; overflow-wrap: anywhere; }
+#modal [id^="plan-help-"] { display: block; margin-top: .25rem; line-height: 1.35; }
