@@ -171,13 +171,13 @@ test('uma única aba mantém conversa, projeto e formulário no desktop e no cel
   await page.evaluate(type=>{const p=selected(),t=newTool(type,3);p.tools.push(t);toolId=t.id;stage=3;nav('tool')},type);
   const example=page.locator('#view [data-tool-example="'+type+'"]');
   const before=await page.evaluate(()=>JSON.stringify(selected()));
-  await example.locator('summary').click();
+  await example.locator(':scope > summary').click();
   assert.match(await example.innerText(),/fictícios/);
   assert.match(await example.innerText(),/arqueamento/);
   assert.equal(await page.evaluate(()=>JSON.stringify(selected())),before);
   if(type==='why'){
    const draft=page.locator('[name="a0"]');await draft.fill('Hipótese real em rascunho');
-   await example.locator('summary').click();await example.locator('summary').click();
+   await example.locator(':scope > summary').click();await example.locator(':scope > summary').click();
    assert.equal(await draft.inputValue(),'Hipótese real em rascunho');
    await draft.fill('');await draft.evaluate(el=>delete el.closest('form').dataset.dirty);
   }else{
@@ -215,7 +215,7 @@ test('linha do tempo D0 a D8 no desktop e no celular', {timeout: 45000}, async t
    assert.match(await panel.locator('.mg-case').innerText(), /Exemplo fictício/);
    assert.ok(await panel.getByRole('heading', {name: i === 8 ? 'Para encerrar' : 'Para avançar'}).isVisible());
    const fields = panel.locator('details').first();
-   await fields.locator('summary').click();
+   await fields.locator(':scope > summary').click();
    assert.deepEqual(await fields.locator('li').allTextContents(), await page.evaluate(i =>
      i ? STAGES[i - 1].fields : ['D0 · Resposta de emergência, se aplicável'], i));
  }
@@ -327,7 +327,7 @@ test('matriz 5W2H na edição, no celular e nos dois relatórios impressos', {ti
     }) && s.scrollWidth <= s.clientWidth+1 && document.documentElement.scrollWidth <= innerWidth+1;
   });
   assert.ok(fits, 'Todos os campos devem caber sem rolagem horizontal.');
-  await page.locator('.plan-guide summary').first().click();
+  await page.locator('.plan-guide summary:visible').click();
   assert.equal(await page.locator('.plan-guide[open] dd:visible').count(), 7);
   await page.setViewportSize({width: 1360, height: 870});
   await page.evaluate(() => { window.print = () => window.dispatchEvent(new Event('beforeprint')); });
