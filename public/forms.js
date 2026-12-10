@@ -28,7 +28,14 @@ function refreshJoin(p){
 function rowForm(t,id){
  const r=t.rows.find(x=>x.id===id),verb=r?'Editar':'Adicionar';let fields,title;
  if(t.type==='fish'){title='hipótese';fields=select('Família de causa','family',FAMILIES,r?.family||(selectedFamily.tool===t.id?selectedFamily.name:'')||FAMILIES[0])+areaField('Hipótese observável','label',r?.label,true)}
- if(t.type==='plan'){title='ação 5W2H';fields=PLAN_KEYS.map((k,i)=>input(k+(i===6?' (valor e moeda)':''),'v'+i,r?.vals?.[i]||(i===1&&!r?origin(selected(),t).result?.label:'')||'',i===3?'date':'text',i===0)).join('')+select('Situação','status',['Planejada','Em andamento','Concluída'],r?.status)}
+ if(t.type==='plan'){
+  title='ação 5W2H';
+  fields=PLAN_KEYS.map((label,i)=>{
+   const value=r?.vals?.[i] || (i===1&&!r ? origin(selected(),t).result?.label : '') || '';
+   const caption=label+(i===6?' (valor e moeda)':'');
+   return `<div><label class="field">${esc(caption)}<input name="v${i}" type="${i===3?'date':'text'}" value="${attr(value)}" aria-describedby="plan-help-${i}" ${i===0?'required':''}></label><small id="plan-help-${i}">${esc(PLAN_HELP[i])}</small></div>`;
+  }).join('')+select('Situação','status',['Planejada','Em andamento','Concluída'],r?.status);
+ }
  if(t.type==='isnot'){title='comparação';fields=select('Dimensão','dimension',['Objeto','Local','Tempo','Extensão'],r?.dimension)+areaField('É · condição afetada','yes',r?.yes,true)+areaField('Não é · condição preservada','no',r?.no,true)+areaField('Diferença relevante','diff',r?.diff)}
  if(t.type==='check'){title='verificação';fields=areaField('Ponto de verificação','label',r?.label,true)+select('Resultado','status',['Pendente','Conforme','Não conforme'],r?.status)+areaField('Evidência ou medição','evidence',r?.evidence)}
  modal(verb+' '+title,formShell('row',toolExample(t.type)+fields,'Salvar registro',`data-row="${attr(r?.id||'')}"`));

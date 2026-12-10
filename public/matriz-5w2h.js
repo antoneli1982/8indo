@@ -1,5 +1,15 @@
 'use strict';
 
+const PLAN_HELP = [
+  'Qual ação será feita? Comece com um verbo. Ex.: repor etiquetas.',
+  'Qual problema a ação resolve? Ex.: evitar troca de endereço.',
+  'Em qual local? Indique área, rua ou posto. Ex.: depósito 2800.',
+  'Até que data a ação deve ser entregue? Registre o prazo combinado.',
+  'Quem responde pela entrega? Indique a pessoa ou função responsável.',
+  'Como executar e conferir a ação? Ex.: imprimir, aplicar e testar a leitura.',
+  'Qual o custo previsto? Informe valor e moeda. Se faltar orçamento, use “A apurar”.'
+];
+
 function planMatrix(rows, title, editable = false) {
   const english = ['What', 'Why', 'Where', 'When', 'Who', 'How', 'How much'];
   const headers = PLAN_KEYS.map((label, i) =>
@@ -19,7 +29,7 @@ function planMatrix(rows, title, editable = false) {
   }).join('');
   return `<section class="plan-sheet">
     <div class="plan-sheet-head"><h3>${ico('list', 18)}Matriz 5W2H</h3><span>${rows.length} ${rows.length === 1 ? 'ação' : 'ações'}</span></div>
-    <p class="plan-scroll-help">Deslize para os lados para ver todas as colunas.</p>
+    <details class="plan-guide"><summary>Como preencher o 5W2H</summary><dl>${PLAN_KEYS.map((label,i)=>`<dt>${esc(label)}</dt><dd>${esc(PLAN_HELP[i])}</dd>`).join('')}</dl></details>
     <div class="plan-scroll" tabindex="0" role="region" aria-label="${attr('Colunas do 5W2H de '+title)}">
       <table class="plan-table" aria-label="${attr('Matriz 5W2H de '+title)}">
         <colgroup><col class="plan-what"><col class="plan-why"><col class="plan-where"><col class="plan-when"><col class="plan-who"><col class="plan-how"><col class="plan-cost"><col class="plan-state"></colgroup>

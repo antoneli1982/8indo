@@ -125,3 +125,9 @@ button.fish-plate:focus-visible { outline: 3px solid white; outline-offset: 2px;
   #print .fish-out { color: #284657; background: transparent; }
   #print .fish-figure figcaption { padding: 2mm; }
 }
+
+.plan-guide { padding: 0 14px 10px; font-size: .85rem; }
+.plan-guide summary { cursor: pointer; color: var(--primary); }
+.plan-guide dt { font-weight: 700; }
+.plan-guide dd { margin: 0 0 .5rem; }
+@media print { .plan-guide { display: none; } }

@@ -556,12 +556,25 @@ body:has(.reg-page){font-family:Montserrat,"Segoe UI",sans-serif}
 .plan-status.is-done { background: var(--tealbg); color: var(--teal); }
 .plan-status.is-active { background: var(--bluebg); color: var(--blue); }
 .reportsec .plan-sheet, .plan-print .plan-sheet { margin-top: 10px; }
-@container (max-width: 53.99rem) {
-  .plan-sheet .plan-scroll-help { display: block; }
-  .plan-table tr > th:first-child { position: sticky; left: 0; z-index: 1; box-shadow: 2px 0 3px #0e254510; }
-}
-@container (max-width: 20rem) {
-  .plan-table tr > th:first-child { position: static; box-shadow: none; }
+@media screen {
+  @container (max-width: 53.99rem) {
+    .plan-scroll { overflow: visible; }
+    .plan-table, .plan-table tbody { display: block; width: 100%; min-width: 0; }
+    .plan-table colgroup { display: none; }
+    .plan-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .plan-table tbody tr { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); border-top: 2px solid var(--border); }
+    .plan-table tbody :is(th, td) { min-width: 0; padding: .5rem .75rem; border-right: 0; }
+    .plan-table tbody th, .plan-table .plan-empty { grid-column: 1 / -1; }
+    .plan-table tbody :is(th, td)::before { display: block; font-size: .72rem; font-weight: 700; color: var(--muted); }
+    .plan-table tbody tr > :nth-child(1):not(.plan-empty)::before { content: "O quê"; }
+    .plan-table tbody tr > :nth-child(2):not(.plan-empty)::before { content: "Por quê"; }
+    .plan-table tbody tr > :nth-child(3):not(.plan-empty)::before { content: "Onde"; }
+    .plan-table tbody tr > :nth-child(4):not(.plan-empty)::before { content: "Quando"; }
+    .plan-table tbody tr > :nth-child(5):not(.plan-empty)::before { content: "Quem"; }
+    .plan-table tbody tr > :nth-child(6):not(.plan-empty)::before { content: "Como"; }
+    .plan-table tbody tr > :nth-child(7):not(.plan-empty)::before { content: "Quanto custa"; }
+    .plan-table tbody tr > :nth-child(8):not(.plan-empty)::before { content: "Situação"; }
+  }
 }
 @media (pointer: coarse) { .plan-edit { min-height: 44px; } }
 
@@ -640,6 +653,12 @@ button.fish-plate:focus-visible { outline: 3px solid white; outline-offset: 2px;
   #print .fish-out { color: #284657; background: transparent; }
   #print .fish-figure figcaption { padding: 2mm; }
 }
+
+.plan-guide { padding: 0 14px 10px; font-size: .85rem; }
+.plan-guide summary { cursor: pointer; color: var(--primary); }
+.plan-guide dt { font-weight: 700; }
+.plan-guide dd { margin: 0 0 .5rem; }
+@media print { .plan-guide { display: none; } }
 
 </style>
 </head>
@@ -1495,6 +1514,16 @@ function actionList(){
 <script data-source="public/matriz-5w2h.js">
 'use strict';
 
+const PLAN_HELP = [
+  'Qual ação será feita? Comece com um verbo. Ex.: repor etiquetas.',
+  'Qual problema a ação resolve? Ex.: evitar troca de endereço.',
+  'Em qual local? Indique área, rua ou posto. Ex.: depósito 2800.',
+  'Até que data a ação deve ser entregue? Registre o prazo combinado.',
+  'Quem responde pela entrega? Indique a pessoa ou função responsável.',
+  'Como executar e conferir a ação? Ex.: imprimir, aplicar e testar a leitura.',
+  'Qual o custo previsto? Informe valor e moeda. Se faltar orçamento, use “A apurar”.'
+];
+
 function planMatrix(rows, title, editable = false) {
   const english = ['What', 'Why', 'Where', 'When', 'Who', 'How', 'How much'];
   const headers = PLAN_KEYS.map((label, i) =>
@@ -1514,7 +1543,7 @@ function planMatrix(rows, title, editable = false) {
   }).join('');
   return `<section class="plan-sheet">
     <div class="plan-sheet-head"><h3>${ico('list', 18)}Matriz 5W2H</h3><span>${rows.length} ${rows.length === 1 ? 'ação' : 'ações'}</span></div>
-    <p class="plan-scroll-help">Deslize para os lados para ver todas as colunas.</p>
+    <details class="plan-guide"><summary>Como preencher o 5W2H</summary><dl>${PLAN_KEYS.map((label,i)=>`<dt>${esc(label)}</dt><dd>${esc(PLAN_HELP[i])}</dd>`).join('')}</dl></details>
     <div class="plan-scroll" tabindex="0" role="region" aria-label="${attr('Colunas do 5W2H de '+title)}">
       <table class="plan-table" aria-label="${attr('Matriz 5W2H de '+title)}">
         <colgroup><col class="plan-what"><col class="plan-why"><col class="plan-where"><col class="plan-when"><col class="plan-who"><col class="plan-how"><col class="plan-cost"><col class="plan-state"></colgroup>
@@ -1863,12 +1892,19 @@ function refreshJoin(p){
 function rowForm(t,id){
  const r=t.rows.find(x=>x.id===id),verb=r?'Editar':'Adicionar';let fields,title;
  if(t.type==='fish'){title='hipótese';fields=select('Família de causa','family',FAMILIES,r?.family||(selectedFamily.tool===t.id?selectedFamily.name:'')||FAMILIES[0])+areaField('Hipótese observável','label',r?.label,true)}
- if(t.type==='plan'){title='ação 5W2H';fields=PLAN_KEYS.map((k,i)=>input(k+(i===6?' (valor e moeda)':''),'v'+i,r?.vals?.[i]||(i===1&&!r?origin(selected(),t).result?.label:'')||'',i===3?'date':'text',i===0)).join('')+select('Situação','status',['Planejada','Em andamento','Concluída'],r?.status)}
+ if(t.type==='plan'){
+  title='ação 5W2H';
+  fields=PLAN_KEYS.map((label,i)=>{
+   const value=r?.vals?.[i] || (i===1&&!r ? origin(selected(),t).result?.label : '') || '';
+   const caption=label+(i===6?' (valor e moeda)':'');
+   return `<div><label class="field">${esc(caption)}<input name="v${i}" type="${i===3?'date':'text'}" value="${attr(value)}" aria-describedby="plan-help-${i}" ${i===0?'required':''}></label><small id="plan-help-${i}">${esc(PLAN_HELP[i])}</small></div>`;
+  }).join('')+select('Situação','status',['Planejada','Em andamento','Concluída'],r?.status);
+ }
  if(t.type==='isnot'){title='comparação';fields=select('Dimensão','dimension',['Objeto','Local','Tempo','Extensão'],r?.dimension)+areaField('É · condição afetada','yes',r?.yes,true)+areaField('Não é · condição preservada','no',r?.no,true)+areaField('Diferença relevante','diff',r?.diff)}
  if(t.type==='check'){title='verificação';fields=areaField('Ponto de verificação','label',r?.label,true)+select('Resultado','status',['Pendente','Conforme','Não conforme'],r?.status)+areaField('Evidência ou medição','evidence',r?.evidence)}
  modal(verb+' '+title,formShell('row',toolExample(t.type)+fields,'Salvar registro',`data-row="${attr(r?.id||'')}"`));
 }
-function teamForm(p){modal('Equipe do projeto',`<div class="stack">${p.members.map((m,i)=>`<div class="row between"><div><b>${esc(m.name)}</b><p class="hint">${esc(m.role)}</p></div>${i?btn('Remover','removeMember','','',m.id):tag('Líder','blue')}</div>`).join('')}<div class="hr"></div><div class="row"><img class="avatar" src="https://8indo.unismartsolution.com.br/henry-blink.svg" alt=""><div class="grow"><b>Henry 8D</b><p class="hint">Consultor virtual offline</p></div>${btn(p.ford?'Retirar do time':'Incluir no time','ford','team')}</div><div class="hr"></div>${formShell('member',input('Nome do integrante','name','','text',true)+input('Função na investigação','role','','text',true),'Adicionar integrante')}</div>`)}
+function teamForm(p){modal('Equipe do projeto',`<div class="stack">${p.members.map((m,i)=>`<div class="row between"><div><b>${esc(m.name)}</b><p class="hint">${esc(m.role)}</p></div>${i?btn('Remover','removeMember','','',m.id):tag('Líder','blue')}</div>`).join('')}<div class="hr"></div><div class="row"><img class="avatar" src="henry-blink.svg" alt=""><div class="grow"><b>Henry 8D</b><p class="hint">Consultor virtual offline</p></div>${btn(p.ford?'Retirar do time':'Incluir no time','ford','team')}</div><div class="hr"></div>${formShell('member',input('Nome do integrante','name','','text',true)+input('Função na investigação','role','','text',true),'Adicionar integrante')}</div>`)}
 function reopening(p,i){for(let j=i;j<8;j++){p.steps[j].done=false;p.steps[j].review=''}}
 function stageValues(form){return Object.fromEntries(STAGES[Number(form.dataset.stage)].fields.map((_,i)=>[i,form.elements['f'+i].value.trim()]))}
 function whyValues(f){return {track:f.elements.track.value,answers:Array.from({length:5},(_,i)=>f.elements['a'+i].value.trim()),test:f.elements.test.value.trim(),conclusion:f.elements.conclusion.value.trim(),verdict:f.elements.verdict.value}}

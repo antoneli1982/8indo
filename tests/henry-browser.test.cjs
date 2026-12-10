@@ -320,12 +320,15 @@ test('matriz 5W2H na edição, no celular e nos dois relatórios impressos', {ti
   await page.setViewportSize({width: 320, height: 690});
   const fits = await table.evaluate(el => {
     const s = el.parentElement;
-    s.scrollLeft = s.scrollWidth;
     const bounds = s.getBoundingClientRect();
-    const last = el.querySelector('thead th:last-child').getBoundingClientRect();
-    return s.scrollLeft > 0 && last.right <= bounds.right+1 && document.documentElement.scrollWidth <= innerWidth+1;
+    return [...el.querySelectorAll('tbody th, tbody td')].every(cell => {
+      const rect = cell.getBoundingClientRect();
+      return rect.width > 0 && rect.left >= bounds.left-1 && rect.right <= bounds.right+1;
+    }) && s.scrollWidth <= s.clientWidth+1 && document.documentElement.scrollWidth <= innerWidth+1;
   });
-  assert.ok(fits, 'A última coluna deve ficar acessível sem deslocar a página.');
+  assert.ok(fits, 'Todos os campos devem caber sem rolagem horizontal.');
+  await page.locator('.plan-guide summary').first().click();
+  assert.equal(await page.locator('.plan-guide[open] dd:visible').count(), 7);
   await page.setViewportSize({width: 1360, height: 870});
   await page.evaluate(() => { window.print = () => window.dispatchEvent(new Event('beforeprint')); });
   await page.getByRole('button', {name:'Imprimir 5W2H / PDF'}).click();
